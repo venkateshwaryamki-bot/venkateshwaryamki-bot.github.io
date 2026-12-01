@@ -1,6 +1,6 @@
 // Dictum service worker: app shell offline, network-first so updates arrive quickly.
-const CACHE = 'dictum-v1';
-const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'core.js', 'ai.js', 'icon.svg', 'manifest.webmanifest', 'icons/icon-192.png'];
+const CACHE = 'dictum-v2';
+const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'core.js', 'ai.js', 'icon.svg', 'manifest.webmanifest', 'icons/icon-192.png', 'fonts/jakarta-400.woff2', 'fonts/jakarta-500.woff2', 'fonts/jakarta-600.woff2', 'fonts/jakarta-700.woff2', 'fonts/jakarta-800.woff2'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));

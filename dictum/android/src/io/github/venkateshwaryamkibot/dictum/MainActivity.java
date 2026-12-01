@@ -40,13 +40,17 @@ public class MainActivity extends Activity implements Listener.Events {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Window w = getWindow();
-        w.setStatusBarColor(Color.parseColor("#0e1014"));
-        w.setNavigationBarColor(Color.parseColor("#0e1014"));
+        boolean dark = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                != android.content.res.Configuration.UI_MODE_NIGHT_NO;
+        int bar = Color.parseColor(dark ? "#0a0c11" : "#f5f6fa");
+        w.setStatusBarColor(bar);
+        w.setNavigationBarColor(bar);
+        if (!dark) w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10 /* LIGHT_NAVIGATION_BAR, API 26 */);
         w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
         listener = new Listener(this, this);
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#0e1014"));
+        web.setBackgroundColor(bar);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -91,6 +95,7 @@ public class MainActivity extends Activity implements Listener.Events {
         if (p.endsWith(".css")) return "text/css";
         if (p.endsWith(".svg")) return "image/svg+xml";
         if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".woff2")) return "font/woff2";
         if (p.endsWith(".json") || p.endsWith(".webmanifest")) return "application/json";
         return "application/octet-stream";
     }

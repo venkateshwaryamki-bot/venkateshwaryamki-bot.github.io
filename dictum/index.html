@@ -5,35 +5,46 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Dictum</title>
 <meta name="description" content="Talk instead of typing. Dictum turns your voice into clean, professional text: emails, messages, notes and AI prompts.">
-<meta name="theme-color" content="#0e1014" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0c11" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/jakarta-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<div class="glow" aria-hidden="true"></div>
 <div class="app">
   <header class="top">
     <a class="brand" href="./" aria-label="Dictum home"><img src="icon.svg" alt=""><span>Dictum</span></a>
+    <div class="status" id="status" data-state="idle"><i></i><span>Ready</span></div>
     <div class="top-actions">
       <button class="icon-btn" id="btnNew" title="New document" aria-label="New document">
-        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg></button>
       <button class="icon-btn" id="btnHistory" title="Documents" aria-label="Documents">
-        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-      <button class="icon-btn" id="btnHelp" title="Voice commands" aria-label="Voice commands">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 17h.01"/></svg></button>
+        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
       <button class="icon-btn" id="btnSettings" title="Settings" aria-label="Settings">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+        <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
     </div>
   </header>
 
   <nav class="modes" id="modes" aria-label="Writing style"></nav>
 
   <main class="sheet">
-    <textarea id="editor" spellcheck="true" placeholder="Tap the mic and start talking.
-
-Say &quot;comma&quot;, &quot;question mark&quot; or &quot;new paragraph&quot; for punctuation, &quot;scratch that&quot; to undo the last sentence. Then tap Polish to turn it into an email, message, notes or a prompt."></textarea>
+    <div class="sheet-head">
+      <span class="doc-name" id="docName">New document</span>
+      <span class="doc-time" id="docTime"></span>
+    </div>
+    <div class="editor-wrap">
+      <textarea id="editor" spellcheck="true" aria-label="Your text"></textarea>
+      <div class="empty" id="emptyState">
+        <p class="hello" id="hello">Hello.</p>
+        <p class="ask">What would you like to write?</p>
+        <div class="starters" id="starters"></div>
+        <p class="tip">Speak naturally. Say <b>“comma”</b>, <b>“new paragraph”</b> or <b>“scratch that”</b> as you go.</p>
+      </div>
+    </div>
     <div class="interim" id="interim" aria-live="polite"></div>
     <div class="meta">
       <span id="wordCount">0 words</span>
@@ -42,59 +53,78 @@ Say &quot;comma&quot;, &quot;question mark&quot; or &quot;new paragraph&quot; fo
   </main>
 
   <div class="dock">
-    <div class="dock-row">
+    <canvas class="wave" id="wave" aria-hidden="true"></canvas>
+    <div class="dock-bar">
       <button class="pill" id="btnPolish" title="Rewrite with AI (Ctrl+Enter)">
-        <svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 3l1.9 4.9L19 9.8l-5.1 1.9L12 17l-1.9-5.3L5 9.8l5.1-1.9zM19 15.5l.8 2 2 .8-2 .7-.8 2.1-.7-2.1-2.1-.7 2.1-.8z"/></svg>
         <span>Polish</span></button>
       <button class="mic" id="btnMic" aria-label="Start dictation" title="Start / stop (Ctrl+Shift+Space)">
-        <span class="ring"></span>
-        <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        <span class="halo"></span><span class="halo h2"></span>
+        <svg class="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        <svg class="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2.5"/></svg>
       </button>
       <button class="pill" id="btnCopy" title="Copy all (Ctrl+Shift+C)">
-        <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>
+        <svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
         <span>Copy</span></button>
     </div>
-    <div class="dock-row small">
+    <div class="subrow">
       <button class="link-btn" id="btnUndo" hidden>Undo polish</button>
       <button class="link-btn" id="btnShare">Share</button>
       <button class="link-btn" id="btnClear">Clear</button>
-      <span class="stat" id="stat"></span>
+      <button class="link-btn" id="btnHelp">Commands</button>
     </div>
   </div>
 </div>
 
+<!-- Welcome -->
+<dialog class="panel welcome" id="dlgWelcome">
+  <div class="welcome-art" aria-hidden="true"><img src="icon.svg" alt=""></div>
+  <h2>Talk, don't type.</h2>
+  <p class="lead">Dictum turns your voice into clean, professional writing, about three times faster than typing.</p>
+  <ul class="feat">
+    <li><b>Speak naturally.</b><span>Filler words disappear, punctuation and capitals are fixed.</span></li>
+    <li><b>Polish in one tap.</b><span>Turn a ramble into an email, a Slack message, notes or an AI prompt.</span></li>
+    <li id="featKbd"><b>Works everywhere.</b><span>The Dictum keyboard lets you dictate in WhatsApp, Gmail, Slack and every other app.</span></li>
+  </ul>
+  <div class="welcome-btns">
+    <button class="primary" id="btnWelcomeGo">Get started</button>
+    <button class="ghost" id="btnWelcomeKbd" hidden>Set up the keyboard</button>
+  </div>
+</dialog>
+
 <!-- Documents -->
 <dialog class="panel" id="dlgHistory">
   <div class="panel-head"><h2>Documents</h2><button class="icon-btn close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="stats" id="statsRow"></div>
   <input type="search" id="historySearch" placeholder="Search your dictations" aria-label="Search">
   <ul class="doc-list" id="docList"></ul>
-  <p class="empty" id="docEmpty">Nothing yet. Everything you dictate is saved here, on this device only.</p>
+  <p class="empty-note" id="docEmpty">Nothing yet. Everything you dictate is saved here, on this device only.</p>
 </dialog>
 
 <!-- Voice commands -->
 <dialog class="panel" id="dlgHelp">
-  <div class="panel-head"><h2>Talk, don't type</h2><button class="icon-btn close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <p class="lead">Speak naturally. Dictum removes "um" and "uh", fixes capitals and spacing, and follows these spoken commands:</p>
+  <div class="panel-head"><h2>Voice commands</h2><button class="icon-btn close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p class="lead">Dictum removes "um" and "uh", fixes capitals and spacing, and follows these spoken commands.</p>
   <table class="cmds">
-    <tr><td>"comma", "full stop", "period" (at the end)</td><td>, .</td></tr>
-    <tr><td>"question mark", "exclamation mark"</td><td>? !</td></tr>
-    <tr><td>"colon", "semicolon"</td><td>: ;</td></tr>
-    <tr><td>"new line", "new paragraph"</td><td>↵</td></tr>
-    <tr><td>"bullet point"</td><td>• item</td></tr>
-    <tr><td>"open bracket" … "close bracket"</td><td>( )</td></tr>
-    <tr><td>"open quote" … "close quote"</td><td>" "</td></tr>
-    <tr><td>"scratch that"</td><td>removes the last sentence</td></tr>
+    <tr><td>“comma” · “full stop” · “period” at the end</td><td>, .</td></tr>
+    <tr><td>“question mark” · “exclamation mark”</td><td>? !</td></tr>
+    <tr><td>“colon” · “semicolon”</td><td>: ;</td></tr>
+    <tr><td>“new line” · “new paragraph”</td><td>↵</td></tr>
+    <tr><td>“bullet point”</td><td>•</td></tr>
+    <tr><td>“open bracket” … “close bracket”</td><td>( )</td></tr>
+    <tr><td>“open quote” … “close quote”</td><td>“ ”</td></tr>
+    <tr><td>“scratch that”</td><td>undo</td></tr>
   </table>
   <h3>Polish styles</h3>
   <ul class="styles" id="styleList"></ul>
-  <p class="muted">Polish also handles self-corrections: "meet on Tuesday, no wait, Wednesday" becomes "meet on Wednesday".</p>
-  <h3>Shortcuts</h3>
+  <p class="muted">Polish also handles self-corrections: “meet on Tuesday, no wait, Wednesday” becomes “meet on Wednesday”. Select part of the text to polish only that part.</p>
+  <h3>Keyboard shortcuts</h3>
   <ul class="styles">
-    <li><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> start / stop listening</li>
-    <li>Hold <kbd>Space</kbd> (outside the text box) to talk while held</li>
-    <li><kbd>Ctrl</kbd>+<kbd>Enter</kbd> polish · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> copy all</li>
+    <li><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> start or stop listening</li>
+    <li>Hold <kbd>Space</kbd> outside the text box to talk while held</li>
+    <li><kbd>Ctrl</kbd> <kbd>Enter</kbd> polish · <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd> copy all</li>
   </ul>
-  <p class="muted">Want to dictate straight into any app, like Gmail, WhatsApp, Word or Slack? <a href="get.html">Get the Android keyboard and the desktop app</a>.</p>
+  <p class="muted">Dictate straight into any app: <a href="get.html">get the Android keyboard and the desktop app</a>.</p>
 </dialog>
 
 <!-- Settings -->
@@ -102,25 +132,25 @@ Say &quot;comma&quot;, &quot;question mark&quot; or &quot;new paragraph&quot; fo
   <div class="panel-head"><h2>Settings</h2><button class="icon-btn close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <form id="settingsForm" class="settings" autocomplete="off">
     <section id="kbdSection" hidden>
-      <h3>Voice keyboard: dictate in any app</h3>
-      <p class="muted">Turn on the Dictum keyboard, then tap 🌐 or the keyboard icon in any app (Gmail, WhatsApp, Slack, Docs) to switch to it. Tap the mic, talk, tap ✨ Polish.</p>
+      <h3>Voice keyboard</h3>
+      <p class="muted">Dictate in any app. Turn the Dictum keyboard on once, then switch to it with the keyboard icon whenever you want to talk.</p>
       <div class="row-btns">
-        <button type="button" class="ghost" id="btnKbdEnable">1. Turn on Dictum keyboard</button>
-        <button type="button" class="ghost" id="btnKbdPick">2. Switch to it</button>
+        <button type="button" class="ghost" id="btnKbdEnable">1 · Turn on</button>
+        <button type="button" class="ghost" id="btnKbdPick">2 · Switch to Dictum</button>
       </div>
-      <p class="muted" id="kbdState"></p>
+      <p class="ok" id="kbdState"></p>
     </section>
     <section>
       <h3>Dictation</h3>
       <label class="field"><span>Language</span><select name="lang" id="langSelect"></select></label>
-      <label class="toggle"><input type="checkbox" name="commands"><span>Spoken punctuation commands</span></label>
-      <label class="toggle"><input type="checkbox" name="fillers"><span>Remove filler words (um, uh, er)</span></label>
-      <label class="toggle"><input type="checkbox" name="autoCopy"><span>Copy everything when I stop talking</span></label>
+      <label class="toggle"><span>Spoken punctuation commands</span><input type="checkbox" name="commands"></label>
+      <label class="toggle"><span>Remove filler words</span><input type="checkbox" name="fillers"></label>
+      <label class="toggle"><span>Copy when I stop talking</span><input type="checkbox" name="autoCopy"></label>
       <label class="field"><span>Stop listening after silence</span>
         <select name="silence"><option value="0">Never</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="30">30 seconds</option></select></label>
     </section>
     <section>
-      <h3>Personal dictionary &amp; snippets</h3>
+      <h3>Dictionary &amp; snippets</h3>
       <p class="muted">One per line: <code>what you say =&gt; what gets written</code>. Fixes names and jargon, and expands shortcuts.</p>
       <textarea name="dictionary" rows="5" placeholder="jira => Jira
 acme => ACME Corp
@@ -128,27 +158,28 @@ my email => name@company.com
 my sign off => Best regards,\nPriya"></textarea>
     </section>
     <section>
-      <h3>AI polish (Claude)</h3>
-      <p class="muted">Polish sends the text to Anthropic's Claude API with your own API key. The key is stored only on this device. Get one at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>.</p>
+      <h3>AI polish</h3>
+      <p class="muted">Polish rewrites your text with Claude, using your own Anthropic API key. Only text is sent, never audio, and the key stays on this device. <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Get a key</a></p>
       <label class="field"><span>Claude API key</span><input type="password" name="apiKey" placeholder="sk-ant-…" spellcheck="false"></label>
       <label class="field"><span>Model</span>
         <select name="model">
-          <option value="claude-opus-5-5">Claude Opus 5.5 (best quality)</option>
-          <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (balanced)</option>
-          <option value="claude-haiku-5-5">Claude Haiku 5.5 (fastest, cheapest)</option>
+          <option value="claude-opus-5-5">Claude Opus 5.5 · best quality</option>
+          <option value="claude-sonnet-5-5">Claude Sonnet 5.5 · balanced</option>
+          <option value="claude-haiku-5-5">Claude Haiku 5.5 · fastest</option>
         </select></label>
-      <label class="toggle"><input type="checkbox" name="autoPolish"><span>Polish automatically when I stop talking</span></label>
-      <label class="field"><span>About me / house style</span>
+      <label class="toggle"><span>Polish automatically when I stop</span><input type="checkbox" name="autoPolish"></label>
+      <label class="field"><span>About me &amp; house style</span>
         <textarea name="custom" rows="3" placeholder="e.g. I'm a product manager at a fintech. Use British spelling. Keep emails under 120 words."></textarea></label>
     </section>
     <section>
       <h3>Your data</h3>
-      <p class="muted">Documents and settings live in this browser only. Speech recognition is done by your browser or phone's built-in service.</p>
+      <p class="muted">Documents and settings are stored only on this device.</p>
       <div class="row-btns">
         <button type="button" class="ghost" id="btnExport">Export documents</button>
-        <button type="button" class="ghost danger" id="btnWipe">Delete all documents</button>
+        <button type="button" class="ghost danger" id="btnWipe">Delete all</button>
       </div>
-      <p class="muted"><a href="get.html">Android keyboard &amp; desktop app →</a></p>
+      <p class="muted"><a href="get.html">Dictum for Android, Windows, Mac &amp; Linux →</a></p>
+      <p class="version">Dictum 1.1</p>
     </section>
   </form>
 </dialog>

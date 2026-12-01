@@ -39,8 +39,9 @@ The default model is Claude Opus 5.5 (best quality); Sonnet 5.5 and Haiku 5.5 (f
 
 1. Download `Dictum.apk` on the phone, open it, allow "Install unknown apps".
 2. Open Dictum › ⚙ › **Turn on Dictum keyboard**, then **Switch to it**.
-3. In any app, switch to the Dictum keyboard: 🎙 to talk, ✨ Polish to rewrite (polishes the selection,
-   else your last dictation, else the whole field), the style chip to change style, 🌐 back to your normal keyboard.
+3. In any app, switch to the Dictum keyboard. **Tap** the mic to start/stop, or **press and hold** it to talk
+   while held. ✦ Polish rewrites the selection, else your last dictation, else the whole field; tap the
+   status line right after to undo it. Tap the style chip to change style, 🌐 to go back to your normal keyboard.
 
 Rebuild with `android/build.sh` (no Gradle; see the comments at the top of the file).
 

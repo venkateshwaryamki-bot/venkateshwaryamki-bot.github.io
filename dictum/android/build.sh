@@ -16,6 +16,7 @@ rm -rf "$B" && mkdir -p "$B/gen" "$B/classes" "$B/assets/www/icons"
 
 # 1. Web app -> assets (served to the WebView at https://appassets.androidplatform.net/www/)
 cp ../index.html ../app.css ../app.js ../core.js ../ai.js ../icon.svg "$B/assets/www/"
+cp -r ../fonts "$B/assets/www/"
 cp ../icons/icon-192.png "$B/assets/www/icons/"
 
 # 2. Resources -> R.java
