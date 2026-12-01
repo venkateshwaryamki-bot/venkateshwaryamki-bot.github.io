@@ -46,18 +46,18 @@ function currentDoc() {
   return d;
 }
 let saveTimer = 0;
-function saveDoc() {
+function saveDoc() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
+function saveNow() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const d = currentDoc();
-    d.text = editor.value; d.updated = Date.now();
-    docs = docs.filter((x) => x.text.trim() || x.id === currentId);
-    docs.sort((a, b) => b.updated - a.updated);
-    store.set('docs', docs.slice(0, 500)); store.set('current', currentId);
-  }, 300);
+  const d = currentDoc();
+  if (d.text !== editor.value) { d.text = editor.value; d.updated = Date.now(); }
+  docs = docs.filter((x) => x.text.trim() || x.id === currentId);
+  docs.sort((a, b) => b.updated - a.updated);
+  store.set('docs', docs.slice(0, 500)); store.set('current', currentId);
 }
+addEventListener('pagehide', saveNow);
 function openDoc(id) {
-  stopListening();
+  stopListening(); saveNow();
   currentId = id; editor.value = currentDoc().text; segments = []; undoValue = null; undoBtn.hidden = true;
   store.set('current', currentId); updateCounts();
 }
@@ -364,7 +364,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 document.addEventListener('keyup', (e) => { if (e.code === 'Space' && spaceHeld) { spaceHeld = false; stopListening(); } });
-document.addEventListener('visibilitychange', () => { if (document.hidden && !native) stopListening(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { saveNow(); if (!native) stopListening(); } });
 
 // ---------- boot ----------
 (function boot() {
