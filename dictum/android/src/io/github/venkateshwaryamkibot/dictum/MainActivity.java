@@ -105,12 +105,14 @@ public class MainActivity extends Activity implements Listener.Events {
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         if (code != REQ_MIC) return;
+        js("DictumBridge.resumed()");
         if (hasMic()) { if (pendingLang != null) listener.start(pendingLang); }
         else { js("DictumBridge.state(false)"); js("DictumBridge.error(" + JSONObject.quote("Dictum needs the microphone to hear you. Allow it in Settings › Apps › Dictum › Permissions.") + ")"); }
         pendingLang = null;
     }
 
     @Override protected void onPause() { super.onPause(); listener.stop(); }
+    @Override protected void onResume() { super.onResume(); if (web != null) js("DictumBridge.resumed()"); }
     @Override protected void onDestroy() { listener.destroy(); web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
 
@@ -170,6 +172,25 @@ public class MainActivity extends Activity implements Listener.Events {
                 imm.showInputMethodPicker();
             } });
         }
+        @JavascriptInterface public boolean bubbleEnabled() {
+            String list = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            return list != null && list.contains(getPackageName() + "/");
+        }
+        @JavascriptInterface public void openAccessibilitySettings() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+                catch (Exception e) { Toast.makeText(MainActivity.this, "Open Settings › Accessibility", Toast.LENGTH_LONG).show(); }
+            } });
+        }
+        /** Android 13+: sideloaded apps must be allowed "restricted settings" here (⋮ menu) before Accessibility. */
+        @JavascriptInterface public void openAppInfo() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+            } });
+        }
+        @JavascriptInterface public boolean micGranted() { return hasMic(); }
+        @JavascriptInterface public void requestMic() { runOnUiThread(new Runnable() { @Override public void run() { askMic(); } }); }
+        @JavascriptInterface public int sdk() { return android.os.Build.VERSION.SDK_INT; }
         @JavascriptInterface public boolean keyboardEnabled() {
             String list = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ENABLED_INPUT_METHODS);
             return list != null && list.contains(getPackageName());

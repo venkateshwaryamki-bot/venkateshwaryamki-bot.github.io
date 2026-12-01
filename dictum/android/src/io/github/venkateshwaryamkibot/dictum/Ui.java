@@ -135,6 +135,7 @@ final class Ui {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), halo = new Paint(Paint.ANTI_ALIAS_FLAG), icon = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
         private boolean on, busy;
+        boolean floating; // drawn over other apps: add a soft outline so it stands out on any background
         private float level, phase;
         private final ValueAnimator anim = ValueAnimator.ofFloat(0f, 1f);
 
@@ -172,6 +173,12 @@ final class Ui {
                     halo.setAlpha((int) (70 * (1 - t)));
                     c.drawCircle(cx, cy, rad * (1 + 0.32f * t) + level * 10 * d, halo);
                 }
+            }
+            if (floating) {
+                halo.setAlpha(255); halo.setColor(Color.argb(90, 0, 0, 0));
+                c.drawCircle(cx, cy + 1.5f * d, rad + 3 * d, halo);
+                halo.setColor(Color.argb(120, 255, 255, 255));
+                c.drawCircle(cx, cy, rad + 1.2f * d, halo);
             }
             int a = on ? p.recA : p.accentA, b = on ? p.recB : p.accentB;
             fill.setShader(new LinearGradient(cx - rad, cy - rad, cx + rad, cy + rad, a, b, Shader.TileMode.CLAMP));

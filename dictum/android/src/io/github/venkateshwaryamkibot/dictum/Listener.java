@@ -2,6 +2,8 @@ package io.github.venkateshwaryamkibot.dictum;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.AudioManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -32,7 +34,49 @@ final class Listener implements RecognitionListener {
     private String lang = "en-US";
     private int quickErrors;
 
-    Listener(Context ctx, Events ev) { this.ctx = ctx; this.ev = ev; }
+    Listener(Context ctx, Events ev) {
+        this.ctx = ctx; this.ev = ev;
+        am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+        restoreAfterCrash();
+    }
+
+    // ---------- silencing the speech service's start/stop beeps ----------
+    // Google's recogniser plays a tone every time it starts or stops listening. Because dictation restarts
+    // after every phrase, that becomes constant beeping, so we mute the streams it uses while dictating.
+    private static final int[] BEEP_STREAMS = {AudioManager.STREAM_MUSIC, AudioManager.STREAM_SYSTEM, AudioManager.STREAM_NOTIFICATION};
+    private final AudioManager am;
+    private final Runnable unmuteLater = new Runnable() { @Override public void run() { if (!wanted) unmute(); } };
+
+    private SharedPreferences audioPrefs() { return ctx.getSharedPreferences("dictum_audio", Context.MODE_PRIVATE); }
+
+    private void mute() {
+        main.removeCallbacks(unmuteLater);
+        if (!Prefs.get(ctx).optBoolean("silent", true)) return;
+        StringBuilder done = new StringBuilder(audioPrefs().getString("muted", ""));
+        for (int st : BEEP_STREAMS) {
+            if (done.indexOf("," + st + ",") >= 0) continue;
+            try {
+                if (!am.isStreamMute(st)) {
+                    am.adjustStreamVolume(st, AudioManager.ADJUST_MUTE, 0);
+                    if (done.length() == 0) done.append(',');
+                    done.append(st).append(',');
+                }
+            } catch (Exception ignored) { /* e.g. Do Not Disturb rules: skip that stream */ }
+        }
+        audioPrefs().edit().putString("muted", done.toString()).commit();
+    }
+
+    private void unmute() {
+        String done = audioPrefs().getString("muted", "");
+        for (String part : done.split(",")) {
+            if (part.isEmpty()) continue;
+            try { am.adjustStreamVolume(Integer.parseInt(part), AudioManager.ADJUST_UNMUTE, 0); } catch (Exception ignored) {}
+        }
+        audioPrefs().edit().remove("muted").commit();
+    }
+
+    /** If the app was killed mid-dictation, give the user their sound back. */
+    private void restoreAfterCrash() { if (!audioPrefs().getString("muted", "").isEmpty()) unmute(); }
 
     boolean isListening() { return wanted; }
 
@@ -42,6 +86,7 @@ final class Listener implements RecognitionListener {
         if (language != null && !language.isEmpty()) lang = language;
         if (!available(ctx)) { ev.onError("No speech recognition service on this phone. Install or enable Google app / Speech Services."); return; }
         wanted = true; quickErrors = 0;
+        mute();
         ev.onState(true);
         listenOnce();
     }
@@ -52,10 +97,13 @@ final class Listener implements RecognitionListener {
         if (sr != null) { try { sr.stopListening(); } catch (Exception ignored) {} }
         ev.onState(false);
         main.postDelayed(new Runnable() { @Override public void run() { if (!wanted) destroy(); } }, 1500);
+        main.postDelayed(unmuteLater, 900); // after the recogniser's closing tone
     }
 
     void destroy() {
         wanted = false;
+        main.removeCallbacks(unmuteLater);
+        unmute();
         if (sr != null) { try { sr.destroy(); } catch (Exception ignored) {} sr = null; }
     }
 

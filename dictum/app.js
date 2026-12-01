@@ -21,9 +21,12 @@ const LANGS = [
 
 const DEFAULTS = {
   lang: guessLang(), commands: true, fillers: true, autoCopy: false, silence: 0,
-  dictionary: '', apiKey: '', model: 'claude-opus-5-5', autoPolish: false, custom: '', mode: 'clean',
+  dictionary: '', apiKey: '', model: 'claude-opus-5-5', autoPolish: false, custom: '', mode: 'clean', silent: true,
 };
-let settings = Object.assign({}, DEFAULTS, native ? safeJSON(native.loadSettings()) : null, store.get('settings', {}));
+const nativeSaved = native ? safeJSON(native.loadSettings()) : {};
+let settings = Object.assign({}, DEFAULTS, nativeSaved, store.get('settings', {}));
+['prompts', 'labels', 'modeOrder'].forEach((k) => delete settings[k]);
+if (nativeSaved.mode) settings.mode = nativeSaved.mode; // the keyboard may have changed the style
 let docs = store.get('docs', []);
 let currentId = store.get('current', null);
 let stats = store.get('stats', { words: 0 });
@@ -275,6 +278,7 @@ window.DictumBridge = {
   level(v) { pushLevel(Math.max(0, v)); },
   state(on) { if (!on && wanted) { wanted = false; setListening(false); onSessionEnd(); } else setListening(on); },
   error(msg) { toast(msg); },
+  resumed() { refreshSetup(); if (bubbleOn() && bubbleTried) { bubbleTried = false; toast('✓ Floating mic is on. Open any app and tap a text box'); } },
   polished(id, text, err) { const cb = pendingNative[id]; delete pendingNative[id]; if (cb) cb(text, err); },
 };
 const pendingNative = {};
@@ -366,10 +370,7 @@ document.querySelectorAll('dialog').forEach((d) => {
 
 function fillSettings() {
   const f = $('#settingsForm');
-  if (native && native.keyboardEnabled) {
-    $('#kbdSection').hidden = false;
-    $('#kbdState').textContent = native.keyboardEnabled() ? '✓ Dictum keyboard is on' : '';
-  }
+  refreshSetup();
   $('#langSelect').innerHTML = LANGS.map(([c, n]) => `<option value="${c}">${n}</option>`).join('');
   for (const el of f.elements) {
     if (!el.name) continue;
@@ -426,6 +427,22 @@ function iconButton(label, path, onclick) {
 }
 $('#historySearch').addEventListener('input', renderDocs);
 $('#btnKbdEnable').onclick = () => native && native.openKeyboardSettings();
+$('#btnStepMic').onclick = () => native && native.requestMic && native.requestMic();
+$('#btnStepBubble').onclick = () => { if (!native) return; native.openAccessibilitySettings(); bubbleTried = true; };
+$('#btnAppInfo').onclick = () => native && native.openAppInfo();
+$('#setupBanner').onclick = () => openPanel('#dlgSettings');
+let bubbleTried = false;
+function bubbleOn() { return !!(native && native.bubbleEnabled && native.bubbleEnabled()); }
+function refreshSetup() {
+  if (!native || !native.bubbleEnabled) return;
+  $('#anyApp').hidden = false; $('#silentRow').hidden = false;
+  const mic = native.micGranted(), bub = native.bubbleEnabled();
+  $('#stepMic').classList.toggle('done', mic);
+  $('#stepBubble').classList.toggle('done', bub);
+  $('#restrictedNote').hidden = bub || !(native.sdk() >= 33 && (bubbleTried || mic));
+  $('#kbdState').textContent = native.keyboardEnabled() ? '✓ Dictum keyboard is on' : '';
+  $('#setupBanner').hidden = bub;
+}
 $('#btnKbdPick').onclick = () => native && native.pickKeyboard();
 
 $('#btnExport').onclick = () => {
@@ -478,15 +495,15 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { sav
 
 // ---------- boot ----------
 $('#btnWelcomeGo').onclick = () => { store.set('welcomed', true); $('#dlgWelcome').close(); };
-$('#btnWelcomeKbd').onclick = () => { store.set('welcomed', true); $('#dlgWelcome').close(); native && native.openKeyboardSettings(); };
+$('#btnWelcomeKbd').onclick = () => { store.set('welcomed', true); $('#dlgWelcome').close(); openPanel('#dlgSettings'); };
 $('#dlgWelcome').addEventListener('close', () => store.set('welcomed', true));
 setInterval(() => { if (!document.hidden) updateCounts(); }, 60000);
 
 (function boot() {
   editor.value = currentDoc().text;
-  renderModes(); renderStarters(); updateCounts();
+  renderModes(); renderStarters(); updateCounts(); refreshSetup();
   if (!store.get('welcomed', false)) {
-    if (native && native.keyboardEnabled && !native.keyboardEnabled()) $('#btnWelcomeKbd').hidden = false;
+    if (native && native.bubbleEnabled && !native.bubbleEnabled()) $('#btnWelcomeKbd').hidden = false;
     setTimeout(() => $('#dlgWelcome').showModal(), 250);
   }
   if (native) $('#engineNote').textContent = 'Phone speech engine';

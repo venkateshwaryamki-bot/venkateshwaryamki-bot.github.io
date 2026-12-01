@@ -42,6 +42,7 @@
         <p class="hello" id="hello">Hello.</p>
         <p class="ask">What would you like to write?</p>
         <div class="starters" id="starters"></div>
+        <button class="setup-banner" id="setupBanner" hidden><span class="ic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span><b>Use Dictum in every app</b><small>Add the floating mic to WhatsApp, Gmail, Slack… · 1 minute</small></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
         <p class="tip">Speak naturally. Say <b>“comma”</b>, <b>“new paragraph”</b> or <b>“scratch that”</b> as you go.</p>
       </div>
     </div>
@@ -84,11 +85,11 @@
   <ul class="feat">
     <li><b>Speak naturally.</b><span>Filler words disappear, punctuation and capitals are fixed.</span></li>
     <li><b>Polish in one tap.</b><span>Turn a ramble into an email, a Slack message, notes or an AI prompt.</span></li>
-    <li id="featKbd"><b>Works everywhere.</b><span>The Dictum keyboard lets you dictate in WhatsApp, Gmail, Slack and every other app.</span></li>
+    <li id="featKbd"><b>Works in every app.</b><span>A floating mic appears whenever you type, in WhatsApp, Gmail, Slack and everywhere else.</span></li>
   </ul>
   <div class="welcome-btns">
     <button class="primary" id="btnWelcomeGo">Get started</button>
-    <button class="ghost" id="btnWelcomeKbd" hidden>Set up the keyboard</button>
+    <button class="ghost" id="btnWelcomeKbd" hidden>Use it in every app</button>
   </div>
 </dialog>
 
@@ -131,20 +132,30 @@
 <dialog class="panel" id="dlgSettings">
   <div class="panel-head"><h2>Settings</h2><button class="icon-btn close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <form id="settingsForm" class="settings" autocomplete="off">
-    <section id="kbdSection" hidden>
-      <h3>Voice keyboard</h3>
-      <p class="muted">Dictate in any app. Turn the Dictum keyboard on once, then switch to it with the keyboard icon whenever you want to talk.</p>
-      <div class="row-btns">
-        <button type="button" class="ghost" id="btnKbdEnable">1 · Turn on</button>
-        <button type="button" class="ghost" id="btnKbdPick">2 · Switch to Dictum</button>
-      </div>
-      <p class="ok" id="kbdState"></p>
+    <section id="anyApp" hidden>
+      <h3>Use Dictum in any app</h3>
+      <p class="muted">A floating mic appears whenever you're typing, in WhatsApp, Gmail, Chrome, Slack or any other app. Tap it and talk; your words go straight into the text box. Your normal keyboard stays as it is.</p>
+      <ol class="steps">
+        <li id="stepMic"><div><b>Allow the microphone</b><span>So Dictum can hear you.</span></div><button type="button" class="ghost" id="btnStepMic">Allow</button></li>
+        <li id="stepBubble"><div><b>Turn on “Dictum floating mic”</b><span>Settings › Accessibility › Installed apps › Dictum floating mic › On.</span></div><button type="button" class="ghost" id="btnStepBubble">Open</button></li>
+      </ol>
+      <p class="muted" id="restrictedNote" hidden>If the switch is greyed out (“Restricted setting”): open <b>App info</b>, tap <b>⋮</b> at the top right, choose <b>Allow restricted settings</b>, then try step 2 again. <button type="button" class="link-btn inline" id="btnAppInfo">Open App info</button></p>
+      <details class="alt">
+        <summary>Prefer a keyboard instead?</summary>
+        <p class="muted">The Dictum voice keyboard is another way to dictate in any app: switch to it with the keyboard icon when you want to talk.</p>
+        <div class="row-btns">
+          <button type="button" class="ghost" id="btnKbdEnable">Turn on keyboard</button>
+          <button type="button" class="ghost" id="btnKbdPick">Switch to Dictum</button>
+        </div>
+        <p class="ok" id="kbdState"></p>
+      </details>
     </section>
     <section>
       <h3>Dictation</h3>
       <label class="field"><span>Language</span><select name="lang" id="langSelect"></select></label>
       <label class="toggle"><span>Spoken punctuation commands</span><input type="checkbox" name="commands"></label>
       <label class="toggle"><span>Remove filler words</span><input type="checkbox" name="fillers"></label>
+      <label class="toggle" id="silentRow" hidden><span>Silence the start/stop beeps</span><input type="checkbox" name="silent"></label>
       <label class="toggle"><span>Copy when I stop talking</span><input type="checkbox" name="autoCopy"></label>
       <label class="field"><span>Stop listening after silence</span>
         <select name="silence"><option value="0">Never</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="30">30 seconds</option></select></label>
@@ -179,7 +190,7 @@ my sign off => Best regards,\nPriya"></textarea>
         <button type="button" class="ghost danger" id="btnWipe">Delete all</button>
       </div>
       <p class="muted"><a href="get.html">Dictum for Android, Windows, Mac &amp; Linux →</a></p>
-      <p class="version">Dictum 1.1</p>
+      <p class="version">Dictum 1.2</p>
     </section>
   </form>
 </dialog>

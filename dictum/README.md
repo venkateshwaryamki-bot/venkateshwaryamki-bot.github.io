@@ -38,10 +38,16 @@ The default model is Claude Opus 5.5 (best quality); Sonnet 5.5 and Haiku 5.5 (f
 ## Android
 
 1. Download `Dictum.apk` on the phone, open it, allow "Install unknown apps".
-2. Open Dictum › ⚙ › **Turn on Dictum keyboard**, then **Switch to it**.
-3. In any app, switch to the Dictum keyboard. **Tap** the mic to start/stop, or **press and hold** it to talk
-   while held. ✦ Polish rewrites the selection, else your last dictation, else the whole field; tap the
-   status line right after to undo it. Tap the style chip to change style, 🌐 to go back to your normal keyboard.
+2. Open Dictum › **Use it in every app** (or ⚙ Settings) and follow the two steps:
+   allow the microphone, then turn on **Dictum floating mic** under Settings › Accessibility.
+   On Android 13+, if that switch is greyed out ("Restricted setting"), open App info › ⋮ › **Allow restricted settings** first.
+3. Now, whenever you tap a text box in any app (WhatsApp, Gmail, Chrome, Slack…), a small Dictum mic floats at the
+   screen edge, above your normal keyboard. **Tap** it and talk, tap again to stop, or **hold** it to talk while held.
+   Drag it to move it. After you stop, a **✦ Polish** button appears next to it for a few seconds (then **↺ Undo**).
+4. The start/stop beeps of Android's speech service are silenced while you dictate (Settings › *Silence the start/stop beeps*).
+
+Alternative: the **Dictum voice keyboard** (Settings › *Prefer a keyboard instead?*). Tap or hold its mic to talk,
+✦ Polish rewrites the selection / last dictation / whole field, tap the status line to undo, 🌐 to switch back.
 
 Rebuild with `android/build.sh` (no Gradle; see the comments at the top of the file).
 

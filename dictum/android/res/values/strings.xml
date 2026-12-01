@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bubble_label">Dictum floating mic</string>
+    <string name="bubble_summary">Dictate into any app with a floating mic</string>
+    <string name="bubble_desc">Shows a small Dictum mic button while you type in any app. Tap it and talk, and your words are written into the text box you are in. Dictum reads only the focused text field, only to insert or polish your dictation, and never collects other screen content.</string>
+</resources>
