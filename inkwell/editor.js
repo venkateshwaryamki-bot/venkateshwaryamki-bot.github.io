@@ -82,6 +82,7 @@ window.Editor = (() => {
     $('#pl-seek').oninput = e => { if (player) player.audio.currentTime = e.target.value / 1000 * player.dur; };
     $('#pl-speed').onclick = e => { if (!player) return; const r = { 1: 1.5, 1.5: 2, 2: 0.75, 0.75: 1 }[player.audio.playbackRate] || 1; player.audio.playbackRate = r; e.currentTarget.textContent = r + '×'; };
     $('#zen-exit').onclick = () => setZen(false);
+    initScrub();
     $('.tool[data-action="image"]').onclick = () => $('#f-image').click();
     $('#f-image').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) insertImage(f); };
     $('#ed-back').onclick = () => { location.hash = '#/'; };
@@ -156,7 +157,7 @@ window.Editor = (() => {
   /* ================= persistence ================= */
   function markDirty(page) { dirty.add(page); scheduleSave(); }
   function scheduleSave() {
-    $('#save-state').textContent = 'Saving…';
+    $('#save-state').textContent = 'Saving…'; $('#save-state').classList.add('busy');
     clearTimeout(saveTimer); saveTimer = setTimeout(() => flush(false), 600);
   }
   async function flush(withThumb) {
@@ -173,7 +174,7 @@ window.Editor = (() => {
         metaDirty = false;
         await DB.put('notebooks', n);
       }
-      if (nb === n) $('#save-state').textContent = 'Saved';
+      if (nb === n) { $('#save-state').textContent = 'Saved'; $('#save-state').classList.remove('busy'); }
       if (list.length) persistStorage();
     } catch (e) {
       list.forEach(p => dirty.add(p));
@@ -285,6 +286,7 @@ window.Editor = (() => {
     drawSelection(ctx);
     drawTrails();
     updateHud();
+    updateChrome();
     positionText();
   }
   function drawSelection(ctx) {
@@ -312,6 +314,49 @@ window.Editor = (() => {
   function selBox() {
     const b = sel.bb;
     return [b[0] + sel.dx, b[1] + sel.dy, b[0] + sel.dx + (b[2] - b[0]) * sel.k, b[1] + sel.dy + (b[3] - b[1]) * sel.k];
+  }
+  /* ---- page scrubber + add-page affordance ---- */
+  let scrubHide = null, lastCamY = null;
+  function updateChrome() {
+    const sc = $('#scrub'), th = $('#scrub-thumb');
+    const vh = H / cam.s, top = -TOP_PAD / cam.s, span = totalH + BOTTOM_PAD / cam.s - vh - top;
+    const trackH = sc.clientHeight || 1;
+    if (span <= 1) { sc.hidden = true; }
+    else {
+      sc.hidden = false;
+      const thH = Math.max(36, trackH * Math.min(1, vh / (totalH + vh * 0.2)));
+      th.style.height = thH + 'px';
+      th.style.top = (clamp((cam.y - top) / span, 0, 1) * (trackH - thH)) + 'px';
+      $('#scrub-label').textContent = `Page ${currentPageIndex() + 1} of ${pages.length}`;
+      if (lastCamY !== null && Math.abs(lastCamY - cam.y) > 0.5) {
+        sc.classList.add('show'); clearTimeout(scrubHide); scrubHide = setTimeout(() => sc.classList.remove('show'), 900);
+      }
+    }
+    lastCamY = cam.y;
+    const b = $('#addpage-end'), L = layout[layout.length - 1];
+    if (L) {
+      const y = (L.y + L.h - cam.y) * cam.s + 22;
+      b.hidden = y > H - 40 || y < 0;
+      b.style.top = y + 'px'; b.style.left = ((PAGE_W / 2 - cam.x) * cam.s) + 'px';
+    }
+  }
+  function initScrub() {
+    const sc = $('#scrub');
+    let drag = null;
+    sc.addEventListener('pointerdown', e => {
+      e.stopPropagation(); sc.setPointerCapture(e.pointerId); sc.classList.add('drag'); stopInertia();
+      drag = true; move(e);
+    });
+    const move = e => {
+      if (!drag) return;
+      const r = sc.getBoundingClientRect(), f = clamp((e.clientY - r.top) / r.height, 0, 1);
+      const vh = H / cam.s, top = -TOP_PAD / cam.s, span = totalH + BOTTOM_PAD / cam.s - vh - top;
+      cam.y = top + f * span; clampCam(); requestRender();
+    };
+    sc.addEventListener('pointermove', move);
+    const end = () => { drag = null; sc.classList.remove('drag'); };
+    sc.addEventListener('pointerup', end); sc.addEventListener('pointercancel', end);
+    $('#addpage-end').onclick = () => addPage(pages.length);
   }
   function updateHud() {
     const ci = currentPageIndex();

@@ -13,6 +13,8 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="preload" href="fonts/jakarta-600.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/jakarta-400.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="app.css" />
 </head>
 <body>
@@ -47,10 +49,17 @@
 
       <div class="scroll" id="lib-scroll">
         <section class="hero" id="hero"></section>
+        <section class="stats-strip" id="stats"></section>
+        <section class="quick" id="quick"></section>
         <div class="chips mobile-only" id="chips"></div>
         <div class="lib-bar">
           <h2 id="lib-heading">All notebooks</h2>
+          <span class="count" id="lib-count"></span>
           <div class="spacer"></div>
+          <div class="viewtog" role="group" aria-label="View">
+            <button id="view-grid" title="Grid view"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+            <button id="view-list" title="List view"><svg class="i" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+          </div>
           <select id="sort" class="select" aria-label="Sort">
             <option value="updated">Last edited</option>
             <option value="created">Date created</option>
@@ -113,6 +122,9 @@
         <button id="pageind" class="pill">1 / 1</button>
         <button id="zoomind" class="pill" title="Reset zoom">100%</button>
       </div>
+
+      <button id="addpage-end" class="addpage-end" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New page</span></button>
+      <div id="scrub" class="scrub" aria-hidden="true"><div class="scrub-thumb" id="scrub-thumb"><span id="scrub-label"></span></div></div>
 
       <div id="player" class="player" hidden>
         <button class="pl-btn play" id="pl-play" title="Play / pause"></button>

@@ -41,6 +41,7 @@ const ICON = {
   bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
   play: '<path d="M7 4v16l13-8z"/>', pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
 };
 const svg = (name, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24">${ICON[name] || ''}</svg>`;
 
@@ -55,7 +56,7 @@ function toast(msg, ms = 2200) {
 const DEFAULT_SETTINGS = {
   theme: 'system', penOnly: 'auto', sideButton: 'eraser', fingerTaps: true, stab: 0.25,
   holdToShape: true, lastBackup: 0, subjects: [], days: [], focusDay: { d: '', m: 0 }, focusTotal: 0,
-  timer: null, sounds: true, celebrations: true,
+  timer: null, sounds: true, celebrations: true, view: 'grid', onboarded: false,
 };
 const settings = Object.assign({}, DEFAULT_SETTINGS, (() => { try { return JSON.parse(localStorage.getItem('inkwell.settings')) || {}; } catch { return {}; } })());
 function saveSettings() { try { localStorage.setItem('inkwell.settings', JSON.stringify(settings)); } catch {} }
@@ -241,8 +242,9 @@ function focusTodayMin() { return settings.focusDay.d === dayKey() ? settings.fo
 /* ---------- overlays: modal, popover, menu ---------- */
 const layer = $('#layer');
 function closeOverlays() { layer.innerHTML = ''; }
-function modal(title, body, actions) {
-  const box = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, h('h2', {}, title), body);
+function modal(title, body, actions, sub) {
+  const box = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, h('h2', {}, title), sub ? h('p', { class: 'sub' }, sub) : null, body);
+  box.append(h('button', { class: 'icon-btn modal-x', title: 'Close', html: svg('x'), onclick: () => close() }));
   const scrim = h('div', { class: 'scrim', onpointerdown: e => { if (e.target === scrim) close(); } }, box);
   function close() { scrim.remove(); }
   if (actions) box.append(h('div', { class: 'actions' }, actions.map(a => h('button', { class: 'btn ' + (a.cls || ''), onclick: async () => { if ((await a.on?.()) !== false) close(); } }, a.label))));
@@ -374,7 +376,8 @@ function newNotebookDialog(defaults = {}) {
 
 /* ---------- settings dialog ---------- */
 function settingsDialog() {
-  const rows = h('div', {},
+  const sec = (title, ...r) => h('div', { class: 'set-sec' }, h('h3', {}, title), ...r);
+  const all = [
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Palm rejection'), h('small', {}, 'Auto = once your stylus is detected, fingers only scroll & zoom.')),
       seg([['auto', 'Auto'], ['on', 'Pen only'], ['off', 'Off']], settings.penOnly, v => { settings.penOnly = v; saveSettings(); window.Editor?.refreshFinger?.(); })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Stylus side button'), h('small', {}, 'Hold the S Pen button while writing to…')),
@@ -385,14 +388,20 @@ function settingsDialog() {
       toggle(settings.fingerTaps, v => { settings.fingerTaps = v; saveSettings(); })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Ink smoothing'), h('small', {}, 'Higher = smoother lines, lower = more direct.')),
       h('input', { type: 'range', class: 'range', min: 0, max: 0.6, step: 0.05, value: settings.stab, style: { maxWidth: '160px' }, oninput: e => { settings.stab = +e.target.value; saveSettings(); } })),
-    h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Appearance')),
+    h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Theme'), h('small', {}, 'Follow your tablet, or force light or dark.')),
       seg([['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], settings.theme, v => { settings.theme = v; saveSettings(); applyTheme(); })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Celebrations & sounds'), h('small', {}, 'Confetti and a chime for streaks and finished focus sessions.')),
       toggle(settings.celebrations, v => { settings.celebrations = settings.sounds = v; saveSettings(); if (v) confetti(60); })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Backup'), h('small', { id: 'st-usage' }, 'Your notes live on this device. Back up regularly.')),
       h('div', { class: 'opts' }, h('button', { class: 'btn small primary', onclick: () => backupAll() }, 'Back up all'), h('button', { class: 'btn small', onclick: () => $('#f-backup').click() }, 'Restore'))),
-  );
-  modal('Settings', rows, [{ label: 'Done', cls: 'primary' }]);
+  ];
+  all.push(h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Welcome tour'), h('small', {}, 'See the quick introduction again.')), h('button', { class: 'btn small', onclick: () => { closeOverlays(); onboarding(); } }, 'Show tour')));
+  const rows = h('div', {},
+    sec('Stylus & writing', all[0], all[1], all[2], all[4]),
+    sec('Gestures', all[3]),
+    sec('Appearance', all[5], all[6]),
+    sec('Data & help', all[7], all[8]));
+  modal('Settings', rows, [{ label: 'Done', cls: 'primary' }], 'Tune Inkwell for your stylus and the way you write.');
   navigator.storage?.estimate?.().then(e => {
     const el = $('#st-usage'); if (el) el.textContent = `Using ${(e.usage / 1048576).toFixed(1)} MB on this device. Back up regularly.`;
   }).catch(() => {});
@@ -499,6 +508,21 @@ const TIPS = [
   'Lasso a drawing, then pull the corner to resize it.',
 ];
 const pick = a => a[Math.floor(Math.random() * a.length)];
+const QUICK = [
+  { name: 'Lecture notes', desc: 'Cornell layout', template: 'cornell', paper: 'white', cover: 0 },
+  { name: 'Journal', desc: 'Dotted · cream', template: 'dot', paper: 'cream', cover: 10 },
+  { name: 'Maths & science', desc: 'Grid paper', template: 'grid', paper: 'white', cover: 2 },
+  { name: 'Ruled notebook', desc: 'Classic lines', template: 'lined', paper: 'white', cover: 7 },
+  { name: 'Sketchbook', desc: 'Blank pages', template: 'blank', paper: 'white', cover: 4 },
+  { name: 'Chalkboard', desc: 'Dark board', template: 'blank', paper: 'green', cover: 8 },
+  { name: 'Annotate PDF', desc: 'Slides, papers…', pdf: true },
+];
+async function quickCreate(q) {
+  const n = await DB.all('notebooks');
+  const nb = await createNotebook({ title: q.name === 'Ruled notebook' ? 'Untitled notebook' : q.name, cover: COVERS[q.cover], template: q.template, paper: q.paper, size: 'a4', folder: Library.filter.startsWith('s:') ? Library.filter.slice(2) : null });
+  if (!n.length) setTimeout(() => { confetti(); toast('Your first notebook 🎉 Happy writing!'); }, 400);
+  openNotebook(nb.id);
+}
 const heroLine = pick(LINES), heroTip = pick(TIPS);
 
 const Library = {
@@ -514,21 +538,39 @@ const Library = {
     const hero = $('#hero'); if (!hero) return;
     const hr = new Date().getHours(), g = GREETS.find(x => hr < x[0]);
     const act = this.active(), pagesN = act.reduce((s, n) => s + n.pageIds.length, 0), st = streak();
+    const last = act.slice().sort((a, b) => b.updated - a.updated)[0];
+    const sub = last ? subjectById(last.folder) : null;
     hero.innerHTML = '';
     hero.append(
       h('div', { class: 'hero-text' },
+        h('div', { class: 'eyebrow' }, new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })),
         h('h1', {}, `${g[1]} ${g[2]}`),
-        h('p', {}, `${new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })} · ${heroLine}`),
+        h('p', {}, heroLine + ' ' + heroTip),
         h('div', { class: 'hero-btns' },
           h('button', { class: 'btn white', onclick: () => newNotebookDialog(), html: svg('plus') + 'New notebook' }),
-          h('button', { class: 'btn glass', onclick: e => Focus.dialog(e.currentTarget), html: svg('timer') + 'Focus timer' }),
-          h('button', { class: 'btn glass hide-sm', onclick: () => $('#f-pdf').click(), html: svg('pdf') + 'Import PDF' })),
-        h('div', { class: 'tip' }, h('i', {}, 'TIP'), heroTip)),
-      h('div', { class: 'stats' },
-        h('div', { class: 'stat' }, h('b', {}, `${st} 🔥`), h('span', {}, 'day streak')),
-        h('div', { class: 'stat' }, h('b', {}, String(act.length)), h('span', {}, 'notebooks')),
-        h('div', { class: 'stat' }, h('b', {}, String(pagesN)), h('span', {}, 'pages')),
-        h('div', { class: 'stat' }, h('b', {}, `${focusTodayMin()}m`), h('span', {}, 'focus today'))));
+          h('button', { class: 'btn glass', onclick: e => Focus.dialog(e.currentTarget), html: svg('timer') + 'Focus' }),
+          h('button', { class: 'btn glass hide-sm', onclick: () => $('#f-pdf').click(), html: svg('pdf') + 'Import PDF' }))),
+      last ? h('button', { class: 'cont', onclick: () => openNotebook(last.id) },
+        h('div', { class: 'thumb', style: { '--cc': last.cover, ...(last.thumb ? { backgroundImage: `url(${last.thumb})` } : {}) } }),
+        h('div', { style: { minWidth: 0 } }, h('small', {}, 'Continue writing'), h('b', {}, last.title),
+          h('span', {}, `${sub ? sub.emoji + ' ' + sub.name + ' · ' : ''}${fmtDate(last.updated)}`)),
+        h('span', { class: 'go', html: svg('arrow') }))
+        : h('div', { class: 'cont-empty' }, h('b', {}, 'Welcome to Inkwell ✍️'), 'Create a notebook or pick a quick-start template below. Everything stays private on this device.'));
+    const stats = $('#stats'); stats.innerHTML = '';
+    [['🔥', `${st} day${st === 1 ? '' : 's'}`, 'Writing streak', 'rgba(249,115,22,.13)', '#EA580C'],
+      ['📓', String(act.length), 'Notebooks', 'rgba(99,102,241,.13)', '#6366F1'],
+      ['📄', String(pagesN), 'Pages', 'rgba(16,185,129,.13)', '#059669'],
+      ['⏱️', `${focusTodayMin()} min`, 'Focused today', 'rgba(236,72,153,.13)', '#DB2777']].forEach(([ic, v, l, t, ti]) =>
+      stats.append(h('div', { class: 'stat' }, h('span', { class: 'si', style: { '--tint': t, '--tint-ink': ti } }, ic), h('div', {}, h('b', {}, v), h('span', {}, l)))));
+    const quick = $('#quick'); quick.innerHTML = '';
+    const row = h('div', { class: 'quick-row' });
+    QUICK.forEach(q => {
+      const card = h('button', { class: 'qcard', onclick: () => q.pdf ? $('#f-pdf').click() : quickCreate(q) },
+        q.pdf ? h('span', { class: 'qi', html: svg('pdf') }) : tplPreview(q.template, q.paper),
+        h('div', {}, h('b', {}, q.name), h('small', {}, q.desc)));
+      row.append(card);
+    });
+    quick.append(h('h3', { class: 'sec-title' }, 'Quick start'), row);
   },
   renderNav() {
     const act = this.active(), nav = $('#side-nav'), chips = $('#chips');
@@ -565,7 +607,16 @@ const Library = {
     let items = this.list.filter(n => f === 'trash' ? n.trashed : !n.trashed && (f !== 'fav' || n.fav) && (!subj || n.folder === subj.id));
     if (q) items = this.list.filter(n => !n.trashed && ((n.title || '').toLowerCase().includes(q) || (n.text || '').toLowerCase().includes(q) || (subjectById(n.folder)?.name || '').toLowerCase().includes(q)));
     items.sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title) : (b[sort] || 0) - (a[sort] || 0));
-    if ((f === 'all' || subj) && !q) {
+    $('#lib-count').textContent = items.length; $('#lib-count').hidden = !items.length;
+    $('#hero').hidden = $('#stats').hidden = $('#quick').hidden = !!q || f === 'trash';
+    const listView = settings.view === 'list';
+    grid.classList.toggle('list', listView);
+    $('#view-grid').classList.toggle('on', !listView); $('#view-list').classList.toggle('on', listView);
+    if (listView) {
+      if (items.length) grid.append(h('div', { class: 'lrow lhead' }, h('span', {}), h('span', {}, 'Name'), h('span', { class: 'lsub' }, 'Subject'), h('span', { class: 'lpages' }, 'Pages'), h('span', { class: 'ldate' }, 'Edited'), h('span', {})));
+      items.forEach((nb, i) => { const r = this.row(nb); r.style.animationDelay = Math.min(i, 14) * 18 + 'ms'; grid.append(r); });
+    }
+    if ((f === 'all' || subj) && !q && !listView) {
       grid.append(h('button', { class: 'card new-card', onclick: () => newNotebookDialog() },
         h('div', { class: 'cover', html: `<div class="plus">${svg('plus')}</div>` }),
         h('div', { class: 'card-meta' }, h('div', { class: 'tt' }, h('div', { class: 'card-title' }, 'New notebook'), h('div', { class: 'card-date' }, subj ? `in ${subj.name}` : 'Ruled, grid, dotted…')))));
@@ -574,11 +625,12 @@ const Library = {
       grid.append(h('div', { class: 'empty', style: { padding: '0 0 4px', textAlign: 'left' } }, 'Notebooks in Trash are deleted after 30 days. ',
         h('button', { class: 'btn small', style: { marginLeft: '8px' }, onclick: async () => { if (await confirmDialog('Empty Trash?', 'This permanently deletes every notebook in Trash.')) { for (const n of items) await deleteForever(n, true); this.load(); } } }, 'Empty Trash')));
     }
-    items.forEach((nb, i) => { const c = this.card(nb); c.style.animationDelay = Math.min(i, 12) * 25 + 'ms'; grid.append(c); });
-    if (!items.length && (f !== 'all' || q)) {
-      const [emo, title, text] = q ? ['🔎', 'No matches', 'Search looks in titles, subjects and typed text boxes.'] : f === 'fav' ? ['⭐', 'No favourites yet', 'Tap ⋯ on a notebook and choose Favourite.'] : f === 'trash' ? ['🧹', 'Trash is empty', 'Deleted notebooks wait here for 30 days.'] : ['📚', 'Nothing here yet', 'Create a notebook above or move one here with ⋯ → Move to subject.'];
-      grid.append(h('div', { class: 'empty' }, h('span', { class: 'big' }, emo), h('b', {}, title), text));
+    if (!listView) items.forEach((nb, i) => { const c = this.card(nb); c.style.animationDelay = Math.min(i, 12) * 25 + 'ms'; grid.append(c); });
+    if (!items.length && (f !== 'all' || q || listView)) {
+      const [emo, title, text] = q ? ['🔎', 'No matches', 'Search looks in titles, subjects and typed text boxes.'] : f === 'fav' ? ['⭐', 'No favourites yet', 'Open the ⋯ menu on a notebook and choose Favourite.'] : f === 'trash' ? ['🧹', 'Trash is empty', 'Deleted notebooks wait here for 30 days.'] : ['📚', 'Nothing here yet', 'Use a quick-start template above, or move a notebook here with ⋯ → Move to subject.'];
+      grid.append(h('div', { class: 'empty' }, h('div', { class: 'art' }, emo), h('b', {}, title), text));
     }
+    updateStorage();
     // backup reminder — notes only live on this device
     const banner = $('#banner'), active = this.active();
     const stale = active.length && Date.now() - (settings.lastBackup || 0) > 7 * 864e5 && active.some(n => n.updated > (settings.lastBackup || 0));
@@ -598,11 +650,25 @@ const Library = {
       h('div', { class: 'label' }, s ? `${s.emoji} ${s.name}` : '✦ Notebook'),
       h('div', { class: 'sheet', style: nb.thumb ? { backgroundImage: `url(${nb.thumb})` } : { background: (PAPERS[nb.paper] || PAPERS.white).bg } }),
       nb.fav ? h('div', { class: 'fav', html: svg('star') }) : null,
-      nb.recs ? h('div', { class: 'rec-badge' }, `🎙 ${nb.recs}`) : null,
-      h('div', { class: 'pcount' }, `${nb.pageIds.length} page${nb.pageIds.length === 1 ? '' : 's'}`));
+      h('div', { class: 'badges' }, nb.recs ? h('span', { class: 'badge rec' }, `🎙 ${nb.recs}`) : null, h('span', { class: 'badge' }, `${nb.pageIds.length} page${nb.pageIds.length === 1 ? '' : 's'}`)));
     const card = h('div', { class: 'card' }, cover,
       h('div', { class: 'card-meta' }, h('div', { class: 'tt' }, h('div', { class: 'card-title' }, nb.title), h('div', { class: 'card-date' }, fmtDate(nb.updated))), more));
-    more.onclick = () => {
+    more.onclick = () => this.menuFor(nb, more);
+    return card;
+  },
+  row(nb) {
+    const more = h('button', { class: 'icon-btn', 'aria-label': 'Notebook options', html: svg('dots') });
+    more.onclick = e => { e.stopPropagation(); this.menuFor(nb, more); };
+    const s = subjectById(nb.folder);
+    return h('div', { class: 'lrow', role: 'button', tabindex: 0, style: { cursor: 'pointer' }, onclick: () => nb.trashed ? toast('Restore it from Trash to open') : openNotebook(nb.id) },
+      h('span', { class: 'lcover', style: { '--cc': nb.cover } }),
+      h('span', { class: 'ltitle' }, nb.title, nb.fav ? h('span', { class: 'star' }, '★') : null, nb.recs ? h('span', { style: { fontSize: '12px' } }, '🎙') : null),
+      h('span', { class: 'lsub' }, s ? h('span', { class: 'pillsub' }, `${s.emoji} ${s.name}`) : '—'),
+      h('span', { class: 'lpages' }, String(nb.pageIds.length)),
+      h('span', { class: 'ldate' }, fmtDate(nb.updated)), more);
+  },
+  menuFor(nb, more) {
+    {
       if (nb.trashed) return menu(more, [
         { icon: 'restore', label: 'Restore', on: async () => { nb.trashed = 0; await DB.put('notebooks', nb); this.render(); toast('Restored'); } },
         { icon: 'trash', label: 'Delete forever', danger: true, on: async () => { if (await confirmDialog('Delete forever?', `“${nb.title}” will be permanently deleted.`)) await deleteForever(nb); } },
@@ -618,10 +684,16 @@ const Library = {
         '-',
         { icon: 'trash', label: 'Move to Trash', danger: true, on: async () => { nb.trashed = Date.now(); await DB.put('notebooks', nb); this.render(); toast('Moved to Trash — restore anytime within 30 days'); } },
       ]);
-    };
-    return card;
+    }
   },
 };
+async function updateStorage() {
+  const el = $('#storage'); if (!el || !navigator.storage?.estimate) return;
+  try {
+    const e = await navigator.storage.estimate(), mb = e.usage / 1048576, pct = Math.max(2, Math.min(100, e.usage / Math.min(e.quota, 2 * 1024 ** 3) * 100));
+    el.innerHTML = `<div>${mb < 1 ? mb.toFixed(2) : mb.toFixed(1)} MB used on this device</div><div class="bar"><i style="width:${pct}%"></i></div>`;
+  } catch {}
+}
 function moveDialog(nb, anchor) {
   const set = async id => { nb.folder = id; await DB.put('notebooks', nb); Library.render(); toast(id ? `Moved to ${subjectById(id).name}` : 'Removed from subject'); };
   menu(anchor, [
@@ -649,6 +721,32 @@ async function duplicateNotebook(nb) {
   Library.load(); toast('Duplicated');
 }
 
+/* ---------- onboarding ---------- */
+const ONB = [
+  { art: '✍️', title: 'Welcome to Inkwell', text: 'A calm, fast notebook built for your stylus. Free, offline and private — your notes never leave this device unless you export them.',
+    list: [['🖋️', 'Pressure-sensitive pens, highlighter & shapes'], ['📚', 'Organise notebooks into subjects'], ['📄', 'Import PDFs and write on them']] },
+  { art: '🖐️', title: 'Rest your hand, it’s fine', text: 'Once Inkwell sees your stylus, fingers only scroll and zoom — so your palm never leaves marks.',
+    list: [['✌️', 'Two-finger tap to undo, three to redo'], ['🔘', 'Hold the S Pen button to erase'], ['⭕', 'Pause at the end of a stroke to snap a perfect shape']] },
+  { art: '🎧', title: 'Study smarter', text: 'Tools built for lectures and revision.',
+    list: [['🎙️', 'Record audio while writing, tap ink to replay that moment'], ['📼', 'Hide answers under study tape, tap to reveal'], ['⏱️', 'Focus timer & daily streaks keep you going']] },
+];
+function onboarding() {
+  let i = 0;
+  const box = h('div', { class: 'modal onb', role: 'dialog', 'aria-modal': 'true' });
+  const scrim = h('div', { class: 'scrim' }, box);
+  const done = () => { settings.onboarded = true; saveSettings(); scrim.remove(); };
+  const draw = () => {
+    const st = ONB[i];
+    box.innerHTML = '';
+    box.append(h('div', { class: 'onb-art' }, h('div', { class: 'big' }, st.art)),
+      h('div', { class: 'onb-body' }, h('h2', {}, st.title), h('p', {}, st.text), h('ul', {}, st.list.map(([e, t]) => h('li', {}, h('i', {}, e), t)))),
+      h('div', { class: 'onb-foot' }, h('div', { class: 'dots' }, ONB.map((_, k) => h('i', { class: k === i ? 'on' : '' }))), h('div', { class: 'spacer' }),
+        i < ONB.length - 1 ? h('button', { class: 'btn ghost', onclick: done }, 'Skip') : null,
+        h('button', { class: 'btn primary', onclick: () => { if (i < ONB.length - 1) { i++; draw(); } else { done(); confetti(80); } } }, i < ONB.length - 1 ? 'Next' : 'Start writing')));
+  };
+  draw(); layer.append(scrim);
+}
+
 /* ---------- routing ---------- */
 function openNotebook(id) { location.hash = '#/nb/' + id; }
 async function route() {
@@ -669,6 +767,9 @@ async function route() {
 document.addEventListener('DOMContentLoaded', () => {
   $('#q').addEventListener('input', e => { Library.q = e.target.value.trim(); Library.render(); });
   $('#sort').addEventListener('change', () => Library.render());
+  $('#view-grid').onclick = () => { settings.view = 'grid'; saveSettings(); Library.render(); };
+  $('#view-list').onclick = () => { settings.view = 'list'; saveSettings(); Library.render(); };
+  $('.side-foot').prepend(h('div', { class: 'storage', id: 'storage' }));
   $('#btn-settings').onclick = settingsDialog;
   $('#btn-settings2').onclick = settingsDialog;
   $('#btn-import').onclick = e => menu(e.currentTarget, [
@@ -688,5 +789,6 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('hashchange', route);
   route();
   persistStorage();
+  if (!settings.onboarded && !location.hash.startsWith('#/nb/')) setTimeout(onboarding, 350);
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 });
