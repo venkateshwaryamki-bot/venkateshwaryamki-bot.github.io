@@ -460,3 +460,4 @@ kbd { font: 600 11px var(--font); padding: 1px 6px; border-radius: 5px; border: 
 }
 @media (max-width: 520px) { .hide-xs { display: none !important; } .ed-dot { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+a.btn { text-decoration: none; }

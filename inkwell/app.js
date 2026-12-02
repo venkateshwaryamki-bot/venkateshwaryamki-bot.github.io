@@ -63,7 +63,13 @@ function saveSettings() { try { localStorage.setItem('inkwell.settings', JSON.st
 function applyTheme() {
   const r = document.documentElement;
   if (settings.theme === 'system') delete r.dataset.theme; else r.dataset.theme = settings.theme;
+  window.inkwellBars?.();
 }
+window.inkwellBars = () => {
+  const dark = settings.theme === 'dark' || (settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  try { window.InkwellAndroid?.setBars(dark); } catch {}
+};
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => window.inkwellBars());
 applyTheme();
 
 /* ---------- IndexedDB ---------- */
@@ -136,7 +142,12 @@ function fmtDate(t) {
 const fmtTime = s => { s = Math.max(0, Math.floor(s)); const m = Math.floor(s / 60); return `${m}:${String(s % 60).padStart(2, '0')}`; };
 const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
 const dataURLToBlob = async u => (await fetch(u)).blob();
+const NATIVE = window.InkwellAndroid || null;
 function download(blob, name) {
+  if (NATIVE) { // Android app: hand the file to the system "Save to…" dialog
+    blobToDataURL(blob).then(u => NATIVE.saveFile(u.slice(u.indexOf(',') + 1), name, blob.type || 'application/octet-stream'));
+    return;
+  }
   const a = h('a', { href: URL.createObjectURL(blob), download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -395,12 +406,13 @@ function settingsDialog() {
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Backup'), h('small', { id: 'st-usage' }, 'Your notes live on this device. Back up regularly.')),
       h('div', { class: 'opts' }, h('button', { class: 'btn small primary', onclick: () => backupAll() }, 'Back up all'), h('button', { class: 'btn small', onclick: () => $('#f-backup').click() }, 'Restore'))),
   ];
+  if (!NATIVE) all.push(h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Android app'), h('small', {}, 'Install Inkwell as a native app (APK) on your tablet.')), h('a', { class: 'btn small', href: 'Inkwell.apk', download: 'Inkwell.apk' }, 'Download APK')));
   all.push(h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Welcome tour'), h('small', {}, 'See the quick introduction again.')), h('button', { class: 'btn small', onclick: () => { closeOverlays(); onboarding(); } }, 'Show tour')));
   const rows = h('div', {},
     sec('Stylus & writing', all[0], all[1], all[2], all[4]),
     sec('Gestures', all[3]),
     sec('Appearance', all[5], all[6]),
-    sec('Data & help', all[7], all[8]));
+    sec('Data & help', ...all.slice(7)));
   modal('Settings', rows, [{ label: 'Done', cls: 'primary' }], 'Tune Inkwell for your stylus and the way you write.');
   navigator.storage?.estimate?.().then(e => {
     const el = $('#st-usage'); if (el) el.textContent = `Using ${(e.usage / 1048576).toFixed(1)} MB on this device. Back up regularly.`;
@@ -451,7 +463,7 @@ async function restoreBackup(file) {
 }
 
 /* ---------- PDF import (pdf.js, loaded on demand) ---------- */
-const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+const PDFJS = NATIVE ? 'vendor/pdfjs/' : 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 let pdfjsReady;
 function loadPdfJs() {
   return pdfjsReady || (pdfjsReady = new Promise((res, rej) => {
@@ -747,6 +759,17 @@ function onboarding() {
   draw(); layer.append(scrim);
 }
 
+/* ---------- Android back button ---------- */
+window.inkwellBack = () => {
+  if (layer.children.length) { layer.lastElementChild.remove(); return true; }
+  const pp = $('#pages-panel'); if (pp && !pp.hidden) { pp.hidden = true; return true; }
+  if (!$('#editor').hidden) { location.hash = '#/'; return true; }
+  if (Library.q) { $('#q').value = ''; Library.q = ''; Library.render(); return true; }
+  if (Library.filter !== 'all') { Library.filter = 'all'; Library.render(); return true; }
+  return false;
+};
+window.inkwellToast = msg => toast(msg, 2600);
+
 /* ---------- routing ---------- */
 function openNotebook(id) { location.hash = '#/nb/' + id; }
 async function route() {
@@ -754,12 +777,13 @@ async function route() {
   const m = location.hash.match(/^#\/nb\/(.+)$/);
   if (m) {
     const ok = await window.Editor.open(m[1]);
-    if (ok) { $('#library').hidden = true; $('#editor').hidden = false; return; }
+    if (ok) { $('#library').hidden = true; $('#editor').hidden = false; try { NATIVE?.keepScreenOn(true); } catch {} return; }
     location.replace('#/');
     return;
   }
   if (window.Editor?.isOpen()) await window.Editor.close();
   $('#editor').hidden = true; $('#library').hidden = false;
+  try { NATIVE?.keepScreenOn(false); } catch {}
   Library.load();
 }
 
@@ -790,5 +814,6 @@ document.addEventListener('DOMContentLoaded', () => {
   route();
   persistStorage();
   if (!settings.onboarded && !location.hash.startsWith('#/nb/')) setTimeout(onboarding, 350);
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (NATIVE) document.documentElement.classList.add('native');
+  if (!NATIVE && 'serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 });

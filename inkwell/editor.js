@@ -747,7 +747,10 @@ window.Editor = (() => {
   function setZen(on) {
     const ed = $('#editor'); if (ed.classList.contains('zen') === on) return;
     ed.classList.toggle('zen', on); $('#zen-exit').hidden = !on;
-    try { if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen?.(); } catch {}
+    try {
+      if (window.InkwellAndroid) window.InkwellAndroid.setImmersive(on);
+      else if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen?.();
+    } catch {}
     if (on) toast('Zen mode — just you and the page 🧘');
   }
   /* ---- audio recording synced with ink ---- */
@@ -1274,21 +1277,21 @@ window.Editor = (() => {
   }
   async function exportPDF() {
     await flush(false);
-    const out = [];
-    for (let i = 0; i < pages.length; i++) {
-      toast(`Rendering page ${i + 1} of ${pages.length}…`, 20000);
-      const c = await renderPageCanvas(pages[i], 1654);
+    const list = pages.slice(), title = nb.title, out = [];
+    for (let i = 0; i < list.length; i++) {
+      toast(`Rendering page ${i + 1} of ${list.length}…`, 20000);
+      const c = await renderPageCanvas(list[i], 1654);
       const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
-      out.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), pw: c.width, ph: c.height, ptW: 595.28, ptH: 595.28 * pages[i].h / PAGE_W });
+      out.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), pw: c.width, ph: c.height, ptW: 595.28, ptH: 595.28 * list[i].h / PAGE_W });
     }
     const pdf = buildPDF(out);
     toast('PDF ready');
-    shareOrDownload(pdf, safeName(nb.title) + '.pdf');
+    shareOrDownload(pdf, safeName(title) + '.pdf');
   }
   async function exportPNG() {
-    const i = currentPageIndex(), c = await renderPageCanvas(pages[i], 2000);
+    const i = currentPageIndex(), title = nb.title, c = await renderPageCanvas(pages[i], 2000);
     const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-    shareOrDownload(blob, `${safeName(nb.title)} - page ${i + 1}.png`);
+    shareOrDownload(blob, `${safeName(title)} - page ${i + 1}.png`);
   }
   function moreMenu(anchor) {
     const cur = currentPageIndex();
