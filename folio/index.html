@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-accent="amber">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>Folio — Notes</title>
+  <meta name="description" content="Folio — a calm, private, offline notes app with folders, checklists, links and locked notes." />
+  <meta name="theme-color" content="#0E0E10" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="app.css" />
+  <script>
+    // Apply theme before first paint (no flash).
+    try {
+      var s = JSON.parse(localStorage.getItem('folio-ui') || '{}');
+      var d = s.theme === 'dark' || (s.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      var r = document.documentElement;
+      r.dataset.theme = d ? 'dark' : 'light';
+      if (s.accent) r.dataset.accent = s.accent;
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <div id="app">
+    <header class="top" id="top"></header>
+    <div id="searchwrap" hidden>
+      <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search notes, tags, links…" autocomplete="off" enterkeyhint="search" /></label>
+    </div>
+    <main id="main"></main>
+  </div>
+  <div class="capture" id="capture"></div>
+
+  <div class="scrim" id="dscrim" hidden></div>
+  <aside id="drawer" aria-label="Folders"></aside>
+
+  <section id="editor" aria-label="Note editor" hidden>
+    <header class="top" id="ed-top"></header>
+    <div class="ed-scroll" id="ed-scroll">
+      <div class="ed-inner">
+        <textarea id="ed-title" rows="1" placeholder="Title" maxlength="300" enterkeyhint="next"></textarea>
+        <div class="ed-meta" id="ed-meta"></div>
+        <div id="ed-body" contenteditable="true" spellcheck="true" data-ph="Start writing — paste anything: text, links, images…" autocapitalize="sentences"></div>
+        <div class="ed-foot" id="ed-foot"></div>
+      </div>
+    </div>
+    <div class="tb" id="tb"></div>
+  </section>
+
+  <div id="sheet-root"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="f-img" accept="image/*" multiple hidden />
+  <input type="file" id="f-json" accept="application/json,.json" hidden />
+  <script src="app.js"></script>
+</body>
+</html>

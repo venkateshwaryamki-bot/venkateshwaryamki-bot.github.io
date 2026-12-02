@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="folio_bg">#FF0E0E10</color>
+    <color name="folio_icon_bg">#FF14120E</color>
+    <style name="FolioTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/folio_bg</item>
+        <item name="android:colorBackground">@color/folio_bg</item>
+        <item name="android:statusBarColor">@color/folio_bg</item>
+        <item name="android:navigationBarColor">@color/folio_bg</item>
+        <item name="android:colorAccent">#FFE8AC45</item>
+        <item name="android:colorPrimary">#FF0E0E10</item>
+        <item name="android:colorPrimaryDark">#FF0E0E10</item>
+    </style>
+</resources>
