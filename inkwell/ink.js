@@ -40,7 +40,7 @@ function pointInPoly(x, y, poly) { // poly: flat [x,y,...]
    { t:'s', tool:'pen'|'hl', st:'f'|'b', c:'#hex', w:size, pts:[x,y,p, x,y,p, ...], bb:[x0,y0,x1,y1] } */
 function penWidth(it, p) {
   if (it.tool === 'hl') return it.w;
-  return it.st === 'b' ? it.w * (0.82 + 0.36 * p) : it.w * (0.28 + 1.12 * p);
+  return it.st === 'f' ? it.w * (0.28 + 1.12 * p) : it.w * (0.82 + 0.36 * p);
 }
 function computeBB(it) {
   const P = it.pts; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -114,10 +114,22 @@ function drawStroke(ctx, it, paper, path) {
     ctx.strokeStyle = it.c; ctx.lineWidth = it.w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.stroke(path);
     ctx.restore();
+  } else if (it.st === 'r') { // rainbow ink
+    const b = it.bb || computeBB({ pts: it.pts, w: it.w }).bb;
+    const g = ctx.createLinearGradient(b[0], b[1], b[2], b[3]);
+    RAINBOW.forEach((c, i) => g.addColorStop(i / (RAINBOW.length - 1), c));
+    ctx.fillStyle = g; ctx.fill(path);
+  } else if (it.st === 'n') { // neon glow
+    ctx.save();
+    ctx.shadowColor = it.c; ctx.shadowBlur = it.w * 2.6 * Math.abs(ctx.getTransform().a);
+    ctx.fillStyle = it.c; ctx.fill(path); ctx.fill(path);
+    ctx.shadowBlur = 0; ctx.globalAlpha = 0.55; ctx.fillStyle = '#fff'; ctx.fill(path);
+    ctx.restore();
   } else {
     ctx.fillStyle = it.c; ctx.fill(path);
   }
 }
+const RAINBOW = ['#ef4444', '#f59e0b', '#eab308', '#22c55e', '#06b6d4', '#6366f1', '#d946ef'];
 
 /* ---------- text items: { t:'x', x, y, w, fs, c, text } ---------- */
 const textCache = new WeakMap();
@@ -153,6 +165,7 @@ function textLayout(it) {
 function itemBB(it) {
   if (it.t === 's') return it.bb;
   if (it.t === 'x') return [it.x, it.y, it.x + it.w, it.y + textLayout(it).h];
+  if (it.t === 'k') return [it.x, it.y, it.x + it.w, it.y + it.w];
   return [it.x, it.y, it.x + it.w, it.y + it.h];
 }
 function drawText(ctx, it) {
@@ -174,9 +187,33 @@ function getImg(src) {
   return im.complete && im.naturalWidth ? im : null;
 }
 
+const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function drawTape(ctx, it) {
+  ctx.save();
+  if (it.hid) {
+    roundRect(ctx, it.x, it.y, it.w, it.h, 4);
+    ctx.fillStyle = it.c; ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 6 * Math.abs(ctx.getTransform().a); ctx.shadowOffsetY = 1;
+    ctx.fill(); ctx.shadowBlur = 0; ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 7;
+    ctx.beginPath();
+    for (let x = it.x - it.h; x < it.x + it.w + it.h; x += 22) { ctx.moveTo(x, it.y + it.h); ctx.lineTo(x + it.h, it.y); }
+    ctx.stroke();
+    // torn edges
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    for (let y = it.y; y < it.y + it.h; y += 8) { ctx.fillRect(it.x, y, 2, 4); ctx.fillRect(it.x + it.w - 2, y + 4, 2, 4); }
+  } else {
+    roundRect(ctx, it.x, it.y, it.w, it.h, 4);
+    ctx.globalAlpha = 0.12; ctx.fillStyle = it.c; ctx.fill();
+    ctx.globalAlpha = 0.7; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5; ctx.strokeStyle = it.c; ctx.stroke();
+  }
+  ctx.restore();
+}
 function drawItem(ctx, it, paper) {
   if (it.t === 's') drawStroke(ctx, it, paper);
   else if (it.t === 'x') drawText(ctx, it);
+  else if (it.t === 'tape') drawTape(ctx, it);
+  else if (it.t === 'k') { ctx.font = `${it.w * 0.86}px ${EMOJI_FONT}`; ctx.textBaseline = 'top'; ctx.fillStyle = '#000'; ctx.fillText(it.e, it.x, it.y + it.w * 0.04); }
   else if (it.t === 'i') {
     const im = getImg(it.src);
     if (im) ctx.drawImage(im, it.x, it.y, it.w, it.h);
@@ -229,7 +266,7 @@ function drawTemplate(ctx, tpl, paperKey, h, lw = 1) {
 }
 
 /* Renders a whole page (background + items) into a ctx already scaled to page units. */
-function drawPageContent(ctx, page, bgImage, view, skip) {
+function drawPageContent(ctx, page, bgImage, view, skip, fade) {
   const paper = PAPERS[page.paper] || PAPERS.white;
   ctx.fillStyle = paper.bg; ctx.fillRect(0, 0, PAGE_W, page.h);
   if (bgImage) ctx.drawImage(bgImage, 0, 0, PAGE_W, page.h);
@@ -240,7 +277,8 @@ function drawPageContent(ctx, page, bgImage, view, skip) {
       const b = itemBB(it);
       if (b[2] < view[0] || b[0] > view[2] || b[3] < view[1] || b[1] > view[3]) continue;
     }
-    drawItem(ctx, it, page.paper);
+    if (fade && fade(it)) { ctx.save(); ctx.globalAlpha = 0.16; drawItem(ctx, it, page.paper); ctx.restore(); }
+    else drawItem(ctx, it, page.paper);
   }
 }
 
@@ -253,6 +291,7 @@ function transformItem(it, fn, k) {
   }
   const q = fn(it.x, it.y);
   if (it.t === 'x') return { ...it, x: q[0], y: q[1], w: it.w * k, fs: it.fs * k };
+  if (it.t === 'k') return { ...it, x: q[0], y: q[1], w: it.w * k };
   return { ...it, x: q[0], y: q[1], w: it.w * k, h: it.h * k };
 }
 
@@ -275,7 +314,7 @@ function eraseItems(items, x, y, r, mode) {
     if (mode === 'stroke') continue;
     // partial: split stroke into runs of surviving points
     const P = it.pts, n = P.length / 3; let run = [];
-    const flush = () => { if (run.length >= 6) out.push(makeStroke(it.tool, it.st, it.c, it.w, run)); run = []; };
+    const flush = () => { if (run.length >= 6) { const n = makeStroke(it.tool, it.st, it.c, it.w, run); if (it.rec) { n.rec = it.rec; n.rt = it.rt; } out.push(n); } run = []; };
     for (let i = 0; i < n; i++) {
       const px = P[i * 3], py = P[i * 3 + 1];
       if (Math.hypot(px - x, py - y) <= rr) flush();

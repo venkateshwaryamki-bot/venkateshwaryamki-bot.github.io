@@ -1,5 +1,5 @@
 /* Inkwell service worker — works fully offline after the first visit. */
-const CACHE = 'inkwell-v1';
+const CACHE = 'inkwell-v2';
 const SHELL = ['./', 'index.html', 'app.css', 'ink.js', 'app.js', 'editor.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';

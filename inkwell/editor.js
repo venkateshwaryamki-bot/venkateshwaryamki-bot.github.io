@@ -17,6 +17,13 @@ window.Editor = (() => {
     penColors: ['#1c1b19', '#1d4ed8', '#dc2626', '#047857', '#7c3aed'],
     hlColors: ['#fde047', '#86efac', '#7dd3fc', '#f9a8d4', '#fdba74'],
   }, (() => { try { return JSON.parse(localStorage.getItem('inkwell.tools')) || {}; } catch { return {}; } })());
+  prefs.tape = prefs.tape || { c: '#f9a8d4' };
+  prefs.tapeColors = prefs.tapeColors || ['#f9a8d4', '#fcd34d', '#93c5fd', '#86efac', '#c4b5fd', '#475569'];
+  const STICKERS = {
+    Study: ['⭐', '✅', '❌', '❗', '❓', '💡', '📌', '📎', '📝', '📚', '🎯', '🔑', '⚠️', '🧠', '🔬', '🧪', '🧮', '📐', '📈', '🗓️', '⏰'],
+    Fun: ['😀', '😎', '🥳', '🤓', '🤯', '😴', '🥹', '😍', '🙌', '👍', '👏', '💪', '🔥', '✨', '🌈', '🎉', '💯', '🚀', '🍀', '☕', '🍕'],
+    Cute: ['🐱', '🐶', '🦊', '🐼', '🐸', '🦄', '🐝', '🌸', '🌻', '🌙', '☀️', '⛅', '❤️', '💜', '💙', '💚', '🧡', '🎀', '🍓', '🧁', '🎈'],
+  };
   const savePrefs = () => { try { localStorage.setItem('inkwell.tools', JSON.stringify(prefs)); } catch {} };
 
   // ---- state ----
@@ -34,6 +41,11 @@ window.Editor = (() => {
   let renderQueued = false, inertia = null, snapTimer = null;
   const bgBitmaps = new Map(); // page.id -> ImageBitmap | 'loading'
   let textEd = null;        // { page, item|null, x, y }
+  let rec = null;           // active audio recording
+  let player = null;        // { id, audio, dur, raf }
+  let recordings = [];
+  const trails = [];        // laser pointer trails
+  let laserRaf = null;
 
   const penOnly = () => settings.penOnly === 'on' || (settings.penOnly === 'auto' && penSeen);
   onImageReady = () => requestRender();
@@ -59,8 +71,17 @@ window.Editor = (() => {
     window.addEventListener('pagehide', () => { if (open) flush(true); });
 
     document.querySelectorAll('.tool[data-tool]').forEach(b => b.addEventListener('click', () => {
-      if (tool === b.dataset.tool && ['pen', 'hl', 'eraser', 'text'].includes(tool)) toolOptions(b); else setTool(b.dataset.tool);
+      if (tool === b.dataset.tool && ['pen', 'hl', 'eraser', 'text', 'tape'].includes(tool)) toolOptions(b); else setTool(b.dataset.tool);
     }));
+    $('.tool[data-action="sticker"]').onclick = e => stickerPicker(e.currentTarget);
+    $('#ed-rec').onclick = toggleRecord;
+    $('#ed-bookmark').onclick = toggleBookmark;
+    $('#rec-list').onclick = e => recordingsMenu(e.currentTarget);
+    $('#pl-play').onclick = () => { if (!player) return; player.audio.paused ? player.audio.play() : player.audio.pause(); };
+    $('#pl-close').onclick = closePlayer;
+    $('#pl-seek').oninput = e => { if (player) player.audio.currentTime = e.target.value / 1000 * player.dur; };
+    $('#pl-speed').onclick = e => { if (!player) return; const r = { 1: 1.5, 1.5: 2, 2: 0.75, 0.75: 1 }[player.audio.playbackRate] || 1; player.audio.playbackRate = r; e.currentTarget.textContent = r + '×'; };
+    $('#zen-exit').onclick = () => setZen(false);
     $('.tool[data-action="image"]').onclick = () => $('#f-image').click();
     $('#f-image').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) insertImage(f); };
     $('#ed-back').onclick = () => { location.hash = '#/'; };
@@ -100,6 +121,8 @@ window.Editor = (() => {
     undoStack = []; redoStack = []; sel = null; act = null; gest = null; touches.clear();
     open = true;
     $('#ed-title').value = nb.title;
+    $('#editor').style.setProperty('--cc', nb.cover);
+    recordings = (await DB.audioOf(nb.id)).sort((a, b) => a.created - b.created); updateRecList();
     $('#save-state').textContent = '';
     const paperInk = (PAPERS[pages[0].paper] || PAPERS.white).ink;
     // On dark paper, swap a black default pen to white so ink is visible.
@@ -122,6 +145,8 @@ window.Editor = (() => {
   async function close() {
     if (!open) return;
     commitText();
+    if (rec) await stopRecord();
+    closePlayer(); setZen(false);
     try { localStorage.setItem('inkwell.pos.' + nb.id, JSON.stringify(cam)); } catch {}
     await flush(true);
     open = false; nb = null; pages = []; bgBitmaps.forEach(b => b && b.close && b.close()); bgBitmaps.clear();
@@ -139,7 +164,7 @@ window.Editor = (() => {
     if (!nb) return;
     const n = nb, list = [...dirty]; dirty.clear();
     try {
-      if (list.length) await DB.putMany('pages', list.map(p => ({ id: p.id, nb: p.nb, template: p.template, paper: p.paper, h: p.h, bg: p.bg, items: p.items })));
+      if (list.length) await DB.putMany('pages', list.map(p => ({ ...p })));
       if (list.length || metaDirty || withThumb) {
         n.updated = list.length ? Date.now() : n.updated;
         n.pageIds = pages.map(p => p.id);
@@ -250,7 +275,7 @@ window.Editor = (() => {
       ctx.beginPath(); ctx.rect(0, 0, PAGE_W, p.h); ctx.clip();
       const view = [vx0, vy0 - L.y, vx1, vy1 - L.y];
       const skip = sel && sel.page === p && (sel.dx || sel.dy || sel.k !== 1) ? sel.set : null;
-      drawPageContent(ctx, p, getBg(p), view, skip);
+      drawPageContent(ctx, p, getBg(p), view, skip, player ? replayFade : null);
       if (skip) { // selection being moved / resized
         ctx.translate(sel.bb[0] + sel.dx, sel.bb[1] + sel.dy); ctx.scale(sel.k, sel.k); ctx.translate(-sel.bb[0], -sel.bb[1]);
         for (const it of p.items) if (sel.set.has(it)) drawItem(ctx, it, p.paper);
@@ -258,6 +283,7 @@ window.Editor = (() => {
       ctx.restore();
     }
     drawSelection(ctx);
+    drawTrails();
     updateHud();
     positionText();
   }
@@ -288,7 +314,9 @@ window.Editor = (() => {
     return [b[0] + sel.dx, b[1] + sel.dy, b[0] + sel.dx + (b[2] - b[0]) * sel.k, b[1] + sel.dy + (b[3] - b[1]) * sel.k];
   }
   function updateHud() {
-    $('#pageind').textContent = `${currentPageIndex() + 1} / ${pages.length}`;
+    const ci = currentPageIndex();
+    $('#pageind').textContent = `${pages[ci] && pages[ci].bm ? '🔖 ' : ''}${ci + 1} / ${pages.length}`;
+    $('#ed-bookmark').classList.toggle('on', !!(pages[ci] && pages[ci].bm));
     $('#zoomind').textContent = Math.round(cam.s / fitS * 100) + '%';
   }
 
@@ -302,7 +330,7 @@ window.Editor = (() => {
     clearLive(); liveTransform(a.pi);
     lctx.save(); lctx.beginPath(); lctx.rect(0, 0, PAGE_W, pages[a.pi].h); lctx.clip();
     const pts = predicted && predicted.length ? a.pts.concat(predicted) : a.pts;
-    const it = { tool: a.tool, st: a.st, c: a.c, w: a.w };
+    const it = { tool: a.tool, st: a.st, c: a.c, w: a.w, pts };
     drawStroke(lctx, it, pages[a.pi].paper, buildPath(pts, it));
     lctx.restore();
   }
@@ -333,6 +361,7 @@ window.Editor = (() => {
     }
     if (e.pointerType === 'mouse' && (e.button === 1 || spaceDown)) { startMousePan(e); return; }
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (player && trySeek(e)) return;
     try { stage.setPointerCapture(e.pointerId); } catch {}
     let t = tool;
     if (isPen && ((e.buttons & 32) || e.button === 5)) t = 'eraser';
@@ -410,6 +439,8 @@ window.Editor = (() => {
       if (g.max === 3) { redo(); return; }
     }
     if (!g.moved && g.max === 1) {
+      if (player && trySeek(g.tap)) return;
+      if (settings.fingerTaps && toggleTapeAt(g.tap)) return;
       if (tool === 'text') { tapText(g.tap); return; }
       if (sel) { sel = null; requestRender(); }
     }
@@ -475,6 +506,13 @@ window.Editor = (() => {
       sel = null; requestRender();
       const p = pagePoint(e, pi);
       act = { type: 'lasso', id: e.pointerId, t0: now, pi, poly: [p.x, p.y] };
+    } else if (t === 'tape') {
+      const pi = pageAt(w.y, true), p = pagePoint(e, pi);
+      act = { type: 'tape', id: e.pointerId, t0: now, pi, x0: p.x, y0: p.y, x: p.x, y: p.y, cx: e.clientX, cy: e.clientY };
+    } else if (t === 'laser') {
+      const pi = pageAt(w.y, true), p = pagePoint(e, pi);
+      const tr = { pi, pts: [{ x: p.x, y: p.y, t: now }] }; trails.push(tr);
+      act = { type: 'laser', id: e.pointerId, t0: now, pi, tr }; runLaser();
     } else if (t === 'text') {
       const pi = pageAt(w.y);
       act = { type: 'text', id: e.pointerId, t0: now, pi, x: e.clientX, y: e.clientY };
@@ -542,6 +580,15 @@ window.Editor = (() => {
       lctx.closePath(); lctx.fill(); lctx.stroke(); lctx.restore();
     } else if (a.type === 'move') {
       const p = pagePoint(e, a.pi); sel.dx = p.x - a.ox; sel.dy = p.y - a.oy; requestRender();
+    } else if (a.type === 'tape') {
+      const p = pagePoint(e, a.pi); a.x = p.x; a.y = p.y;
+      clearLive(); liveTransform(a.pi);
+      const r = tapeRect(a);
+      drawTape(lctx, { x: r[0], y: r[1], w: r[2], h: r[3], c: prefs.tape.c, hid: true });
+    } else if (a.type === 'laser') {
+      const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      for (const ev of (list.length ? list : [e])) { const p = pagePoint(ev, a.pi); a.tr.pts.push({ x: p.x, y: p.y, t: performance.now() }); }
+      runLaser();
     } else if (a.type === 'resize') {
       const p = pagePoint(e, a.pi), b = sel.bb, w0 = Math.max(10, b[2] - b[0]), h0 = Math.max(10, b[3] - b[1]);
       const nx = p.x - (b[0] + sel.dx), ny = p.y - (b[1] + sel.dy);
@@ -557,7 +604,9 @@ window.Editor = (() => {
       if (pts.length >= 3) {
         const page = pages[a.pi];
         const it = makeStroke(a.tool, a.st, a.c, a.w, pts);
+        if (rec) { it.rec = rec.id; it.rt = Math.round(performance.now() - rec.t0); }
         commit(page, page.items.concat([it]));
+        markActiveDay();
       }
       render(); clearLive(); return;
     }
@@ -573,6 +622,180 @@ window.Editor = (() => {
     if (a.type === 'text') {
       if (e && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 12 && a.pi >= 0) tapText(e);
     }
+    if (a.type === 'tape') {
+      clearLive();
+      const page = pages[a.pi], r = tapeRect(a);
+      if (e && Math.hypot(e.clientX - a.cx, e.clientY - a.cy) < 10) { if (!toggleTapeAt(e)) toast('Drag across text to cover it with tape'); return; }
+      commit(page, page.items.concat([{ t: 'tape', x: r[0], y: r[1], w: r[2], h: Math.max(r[3], 22), c: prefs.tape.c, hid: true }]));
+      render();
+    }
+  }
+  function tapeRect(a) { return [Math.min(a.x0, a.x), Math.min(a.y0, a.y), Math.abs(a.x - a.x0), Math.abs(a.y - a.y0)]; }
+  /* ---- study tape ---- */
+  function toggleTapeAt(ev) {
+    const w = screenToWorld(ev.clientX, ev.clientY), pi = pageAt(w.y); if (pi < 0) return false;
+    const page = pages[pi], x = w.x, y = w.y - layout[pi].y;
+    const tp = [...page.items].reverse().find(it => it.t === 'tape' && x >= it.x && x <= it.x + it.w && y >= it.y && y <= it.y + it.h);
+    if (!tp) return false;
+    page.items = page.items.map(it => it === tp ? { ...it, hid: !it.hid } : it);
+    markDirty(page); render(); navigator.vibrate?.(6);
+    return true;
+  }
+  function setAllTape(hid) {
+    let n = 0;
+    for (const p of pages) if (p.items.some(i => i.t === 'tape' && i.hid !== hid)) { p.items = p.items.map(i => i.t === 'tape' ? (n++, { ...i, hid }) : i); markDirty(p); }
+    render(); toast(n ? (hid ? 'All tape covered — quiz yourself! 🧠' : 'All tape revealed 👀') : 'No study tape in this notebook yet');
+  }
+  /* ---- laser pointer ---- */
+  function runLaser() {
+    if (laserRaf) return;
+    const step = () => {
+      laserRaf = null;
+      const now = performance.now();
+      for (const tr of trails) tr.pts = tr.pts.filter(p => now - p.t < 650 || (act && act.tr === tr && p === tr.pts[tr.pts.length - 1]));
+      for (let i = trails.length - 1; i >= 0; i--) if (!trails[i].pts.length) trails.splice(i, 1);
+      render();
+      if (trails.length) laserRaf = requestAnimationFrame(step);
+    };
+    laserRaf = requestAnimationFrame(step);
+  }
+  function drawTrails() {
+    if (!trails.length) return;
+    const now = performance.now(), k = dpr * cam.s, ctx = bctx;
+    for (const tr of trails) {
+      const L = layout[tr.pi]; if (!L) continue;
+      ctx.setTransform(k, 0, 0, k, -cam.x * k, (L.y - cam.y) * k);
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (let i = 1; i < tr.pts.length; i++) {
+        const a = tr.pts[i - 1], b = tr.pts[i], life = 1 - (now - b.t) / 650;
+        ctx.globalAlpha = Math.max(0, life);
+        ctx.shadowColor = '#ff2d55'; ctx.shadowBlur = 14 * dpr;
+        ctx.strokeStyle = '#ff3b5c'; ctx.lineWidth = 7 / cam.s * (0.5 + life * 0.5);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      const last = tr.pts[tr.pts.length - 1];
+      if (last) { ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.shadowBlur = 18 * dpr; ctx.beginPath(); ctx.arc(last.x, last.y, 4 / cam.s, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    }
+  }
+  /* ---- stickers ---- */
+  function stickerPicker(anchor) {
+    let cat = 'Study';
+    const grid = h('div', { class: 'stickers' });
+    const draw = () => { grid.innerHTML = ''; STICKERS[cat].forEach(e => grid.append(h('button', { onclick: () => { P.close(); insertSticker(e); } }, e))); };
+    const P = popover(anchor, h('div', {}, h('div', { style: { marginBottom: '10px' } }, seg(Object.keys(STICKERS).map(k => [k, k]), cat, v => { cat = v; draw(); })), grid), { pad: true });
+    draw();
+  }
+  function insertSticker(e) {
+    const pi = currentPageIndex(), page = pages[pi], L = layout[pi], w = 90;
+    const it = { t: 'k', e, w, x: clamp(cam.x + W / cam.s / 2 - w / 2 + (Math.random() - .5) * 60, 0, PAGE_W - w), y: clamp(cam.y + H / cam.s / 2 - L.y - w / 2 + (Math.random() - .5) * 60, 0, page.h - w) };
+    commit(page, page.items.concat([it]));
+    setTool('lasso'); makeSelection(page, new Set([it]));
+  }
+  /* ---- bookmarks ---- */
+  function toggleBookmark() {
+    const p = pages[currentPageIndex()]; p.bm = !p.bm; if (!p.bm) delete p.bmTitle;
+    markDirty(p); updateHud(); renderPagesPanel();
+    toast(p.bm ? `🔖 Page ${currentPageIndex() + 1} bookmarked` : 'Bookmark removed');
+  }
+  /* ---- zen mode ---- */
+  function setZen(on) {
+    const ed = $('#editor'); if (ed.classList.contains('zen') === on) return;
+    ed.classList.toggle('zen', on); $('#zen-exit').hidden = !on;
+    try { if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen?.(); } catch {}
+    if (on) toast('Zen mode — just you and the page 🧘');
+  }
+  /* ---- audio recording synced with ink ---- */
+  async function toggleRecord() {
+    if (rec) return stopRecord();
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('Audio recording isn’t supported in this browser');
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch { return toast('Microphone permission was denied'); }
+    closePlayer();
+    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find(m => MediaRecorder.isTypeSupported?.(m));
+    const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    const r = { id: uid(), mr, stream, chunks: [], t0: performance.now(), nb: nb.id };
+    mr.ondataavailable = ev => { if (ev.data.size) r.chunks.push(ev.data); };
+    r.done = new Promise(res => { mr.onstop = res; });
+    mr.start(1000); rec = r;
+    $('#ed-rec').classList.add('recording');
+    r.iv = setInterval(() => { $('#rec-time').textContent = fmtTime((performance.now() - r.t0) / 1000); }, 500);
+    $('#rec-time').textContent = '0:00';
+    toast('🎙 Recording — your ink is linked to the audio');
+  }
+  async function stopRecord() {
+    const r = rec; if (!r) return; rec = null;
+    clearInterval(r.iv); $('#ed-rec').classList.remove('recording'); $('#rec-time').textContent = '';
+    const dur = (performance.now() - r.t0) / 1000;
+    r.mr.stop(); await r.done; r.stream.getTracks().forEach(t => t.stop());
+    const blob = new Blob(r.chunks, { type: r.mr.mimeType || 'audio/webm' });
+    const entry = { id: r.id, nb: r.nb, blob, dur, created: Date.now(), name: `Recording ${recordings.length + 1}` };
+    await DB.put('audio', entry);
+    if (nb && nb.id === r.nb) {
+      recordings.push(entry); nb.recs = recordings.length; metaDirty = true; scheduleSave(); updateRecList();
+      toast(`Saved ${entry.name} (${fmtTime(dur)}) — tap 🎧 to replay`);
+    }
+  }
+  function updateRecList() {
+    const b = $('#rec-list');
+    b.hidden = !recordings.length;
+    b.innerHTML = `🎧 ${recordings.length} recording${recordings.length === 1 ? '' : 's'}`;
+  }
+  function recordingsMenu(anchor) {
+    const list = h('div', {});
+    const draw = () => {
+      list.innerHTML = '';
+      recordings.slice().reverse().forEach(r => list.append(h('div', { class: 'rec-row' },
+        h('button', { class: 'rb', title: 'Play', html: svg('play'), onclick: () => { P.close(); openPlayer(r); } }),
+        h('div', { class: 'rt' }, h('b', {}, r.name), h('small', {}, `${fmtTime(r.dur)} · ${fmtDate(r.created)}`)),
+        h('button', { class: 'icon-btn', title: 'Rename', html: svg('edit'), onclick: async () => { const t = await promptDialog('Rename recording', r.name); if (t) { r.name = t; await DB.put('audio', r); draw(); } } }),
+        h('button', { class: 'icon-btn', title: 'Save audio file', html: svg('save'), onclick: () => download(r.blob, `${safeName(nb.title)} - ${safeName(r.name)}.${/mp4/.test(r.blob.type) ? 'm4a' : 'webm'}`) }),
+        h('button', { class: 'icon-btn', title: 'Delete', html: svg('trash'), onclick: async () => {
+          if (!(await confirmDialog('Delete recording?', `“${r.name}” will be deleted. Your ink stays.`))) return;
+          await DB.del('audio', r.id); recordings = recordings.filter(x => x !== r); nb.recs = recordings.length; metaDirty = true; scheduleSave();
+          if (player && player.id === r.id) closePlayer(); updateRecList(); draw(); if (!recordings.length) P.close();
+        } }))));
+    };
+    draw();
+    const P = popover(anchor, h('div', {}, h('h4', {}, 'Recordings'), list,
+      h('p', { style: { margin: '10px 4px 0', fontSize: '12.5px', color: 'var(--muted)' } }, 'While playing, ink written later is faded. Tap any ink to jump to that moment.')), { pad: true });
+    P.pop.style.width = '360px'; P.place();
+  }
+  function openPlayer(r) {
+    closePlayer();
+    const audio = new Audio(URL.createObjectURL(r.blob));
+    player = { id: r.id, audio, dur: r.dur || 1 };
+    const pb = $('#pl-play');
+    const setIcon = () => { pb.innerHTML = audio.paused ? svg('play') : svg('pause'); };
+    audio.onplay = audio.onpause = setIcon; audio.onended = () => { setIcon(); requestRender(); };
+    const loop = () => {
+      if (!player || player.audio !== audio) return;
+      $('#pl-cur').textContent = fmtTime(audio.currentTime);
+      $('#pl-seek').value = Math.round(audio.currentTime / player.dur * 1000);
+      render();
+      player.raf = requestAnimationFrame(loop);
+    };
+    $('#pl-dur').textContent = fmtTime(player.dur); $('#pl-speed').textContent = '1×';
+    $('#player').hidden = false; setIcon();
+    audio.play().catch(() => {}); loop();
+    // jump to the first page that has ink from this recording
+    const pi = pages.findIndex(p => p.items.some(i => i.rec === r.id)); if (pi >= 0 && Math.abs(pi - currentPageIndex()) > 0) scrollToPage(pi);
+  }
+  function closePlayer() {
+    if (!player) return;
+    cancelAnimationFrame(player.raf); player.audio.pause(); URL.revokeObjectURL(player.audio.src);
+    player = null; $('#player').hidden = true; requestRender();
+  }
+  function replayFade(it) { return it.rec === player.id && it.rt > player.audio.currentTime * 1000 + 150; }
+  function trySeek(ev) {
+    const w = screenToWorld(ev.clientX, ev.clientY), pi = pageAt(w.y); if (pi < 0) return false;
+    const x = w.x, y = w.y - layout[pi].y, r = 14 / cam.s;
+    const hit = [...pages[pi].items].reverse().find(it => it.rec === player.id && it.t === 's' && bbHit(it.bb, x, y, r) && strokeHit(it, x, y, r + it.w));
+    if (!hit) return false;
+    player.audio.currentTime = Math.max(0, hit.rt / 1000 - 1.5); player.audio.play().catch(() => {});
+    toast(`⏩ Jumped to ${fmtTime(hit.rt / 1000)}`, 1200);
+    return true;
   }
   function cancelAction() { act = null; clearTimeout(snapTimer); clearLive(); }
 
@@ -640,7 +863,7 @@ window.Editor = (() => {
   function buildSelMenu() {
     const m = $('#selmenu'); m.innerHTML = '';
     const color = tool === 'hl' ? prefs.hl.c : prefs.pen.c;
-    const hasInk = [...sel.set].some(i => i.t !== 'i');
+    const hasInk = [...sel.set].some(i => i.t !== 'i' && i.t !== 'k');
     m.append(
       hasInk ? h('button', { onclick: () => recolorSel(prefs.pen.c) }, h('span', { class: 'cdot', style: { '--c': prefs.pen.c } }), 'Colour') : null,
       h('button', { onclick: duplicateSel }, 'Duplicate'),
@@ -651,8 +874,8 @@ window.Editor = (() => {
   }
   function recolorSel(c) {
     const page = sel.page, ns = new Set();
-    const items = page.items.map(it => { if (!sel.set.has(it) || it.t === 'i') return it; const n = it.t === 's' ? { ...it, c, bb: it.bb } : { ...it, c }; ns.add(n); return n; });
-    for (const it of sel.set) if (it.t === 'i') ns.add(it);
+    const items = page.items.map(it => { if (!sel.set.has(it) || it.t === 'i' || it.t === 'k') return it; const n = { ...it, c }; ns.add(n); return n; });
+    for (const it of sel.set) if (it.t === 'i' || it.t === 'k') ns.add(it);
     commit(page, items); makeSelection(page, ns);
   }
   function deleteSel() {
@@ -762,18 +985,18 @@ window.Editor = (() => {
     if (t !== 'lasso' && sel) { sel = null; requestRender(); }
     document.querySelectorAll('.tool[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
     const on = $(`.tool[data-tool="${t}"]`);
-    if (on) on.style.setProperty('--tc', t === 'pen' ? prefs.pen.c : t === 'hl' ? prefs.hl.c : t === 'text' ? prefs.text.c : 'var(--accent)');
-    stage.style.cursor = t === 'text' ? 'text' : t === 'lasso' ? 'crosshair' : 'default';
+    if (on) on.style.setProperty('--tc', t === 'pen' ? (prefs.pen.st === 'r' ? 'linear-gradient(90deg,#ef4444,#eab308,#22c55e,#6366f1)' : prefs.pen.c) : t === 'hl' ? prefs.hl.c : t === 'text' ? prefs.text.c : t === 'tape' ? prefs.tape.c : t === 'laser' ? '#ff3b5c' : '#fff');
+    stage.style.cursor = t === 'text' ? 'text' : t === 'lasso' || t === 'tape' ? 'crosshair' : 'default';
     clearLive();
     renderDock();
   }
   function renderDock() {
     const sw = $('#swatches'), sz = $('#sizes');
     sw.innerHTML = ''; sz.innerHTML = '';
-    const colorTool = tool === 'pen' || tool === 'hl' || tool === 'text';
+    const colorTool = tool === 'pen' || tool === 'hl' || tool === 'text' || tool === 'tape';
     sw.hidden = !colorTool; sw.previousElementSibling.hidden = !colorTool;
     if (colorTool) {
-      const list = tool === 'hl' ? prefs.hlColors : prefs.penColors, cur = (tool === 'text' ? prefs.text : prefs[tool]).c;
+      const list = tool === 'hl' ? prefs.hlColors : tool === 'tape' ? prefs.tapeColors : prefs.penColors, cur = (tool === 'text' ? prefs.text : prefs[tool]).c;
       list.forEach((c, idx) => {
         const b = h('button', { class: 'sw' + (c === cur ? ' on' : ''), style: { '--c': c }, title: c, html: '<i></i>' });
         b.onclick = () => {
@@ -802,12 +1025,12 @@ window.Editor = (() => {
     if (sel) buildSelMenu();
   }
   function setColor(c) {
-    if (tool === 'hl') prefs.hl.c = c; else if (tool === 'text') prefs.text.c = c; else prefs.pen.c = c;
+    if (tool === 'hl') prefs.hl.c = c; else if (tool === 'text') prefs.text.c = c; else if (tool === 'tape') prefs.tape.c = c; else prefs.pen.c = c;
     savePrefs(); setTool(tool);
   }
   function colorPicker(anchor, idx) {
-    const list = tool === 'hl' ? prefs.hlColors : prefs.penColors;
-    const cur = tool === 'hl' ? prefs.hl.c : tool === 'text' ? prefs.text.c : prefs.pen.c;
+    const list = tool === 'hl' ? prefs.hlColors : tool === 'tape' ? prefs.tapeColors : prefs.penColors;
+    const cur = tool === 'hl' ? prefs.hl.c : tool === 'text' ? prefs.text.c : tool === 'tape' ? prefs.tape.c : prefs.pen.c;
     const pal = h('div', { class: 'palette' });
     const choose = c => {
       if (idx >= 0) list[idx] = c; else if (!list.includes(c)) { list.push(c); if (list.length > 6) list.shift(); }
@@ -828,7 +1051,7 @@ window.Editor = (() => {
         const x = prev.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, 560, 112);
         x.setTransform(2, 0, 0, 2, 0, 0);
         const pts = []; for (let i = 0; i <= 60; i++) { const t = i / 60; pts.push(24 + t * 232, 28 + Math.sin(t * Math.PI * 2) * 12, 0.25 + 0.6 * Math.sin(t * Math.PI)); }
-        const it = { tool, st: P.st || 'b', c: P.c, w: P.w };
+        const it = { tool, st: P.st || 'b', c: P.c, w: P.w, pts };
         drawStroke(x, it, 'white', buildPath(pts, it));
       };
       const range = h('input', { type: 'range', class: 'range', min: tool === 'hl' ? 6 : 0.6, max: tool === 'hl' ? 60 : 16, step: 0.1, value: P.w });
@@ -841,7 +1064,12 @@ window.Editor = (() => {
       };
       content = h('div', {}, prev,
         blk('Thickness', range),
-        tool === 'pen' ? blk('Pen type', seg([['f', 'Fountain (pressure)'], ['b', 'Ballpoint (even)']], P.st, v => { P.st = v; savePrefs(); drawPrev(); })) : null,
+        tool === 'pen' ? blk('Pen type', (() => {
+          const g = h('div', { class: 'pen-types' });
+          const types = [['f', '🖋️ Fountain'], ['b', '🖊️ Ballpoint'], ['r', '🌈 Rainbow'], ['n', '💡 Neon']];
+          const drawT = () => { g.innerHTML = ''; types.forEach(([k, l]) => g.append(h('button', { class: P.st === k ? 'on' : '', onclick: () => { P.st = k; savePrefs(); drawPrev(); drawT(); setTool('pen'); } }, l))); };
+          drawT(); return g;
+        })()) : null,
         tool === 'pen' ? blk('Hold to draw shapes', toggle(settings.holdToShape, v => { settings.holdToShape = v; saveSettings(); })) : null);
       requestAnimationFrame(drawPrev);
     } else if (tool === 'eraser') {
@@ -852,6 +1080,10 @@ window.Editor = (() => {
         blk('Erase', seg([['stroke', 'Whole stroke'], ['partial', 'Area (precise)']], P.mode, v => { P.mode = v; savePrefs(); })),
         blk('Size', range),
         h('button', { class: 'btn small danger', onclick: () => { Pp.close(); clearPage(currentPageIndex()); } }, 'Clear this page'));
+    } else if (tool === 'tape') {
+      content = h('div', {}, h('h4', {}, '📼 Study tape'),
+        h('p', { style: { margin: '0 0 12px', fontSize: '13px', color: 'var(--muted)' } }, 'Drag over answers, definitions or formulas to hide them. Tap the tape (pen or finger) to peek. Great for active recall.'),
+        h('div', { class: 'opts' }, h('button', { class: 'btn small primary', onclick: () => { Pp.close(); setAllTape(true); } }, 'Cover all'), h('button', { class: 'btn small', onclick: () => { Pp.close(); setAllTape(false); } }, 'Reveal all')));
     } else if (tool === 'text') {
       const P = prefs.text;
       const range = h('input', { type: 'range', class: 'range', min: 12, max: 80, step: 1, value: P.fs });
@@ -919,7 +1151,7 @@ window.Editor = (() => {
       h('div', { style: { marginTop: '12px' } }, h('button', { class: 'btn small', onclick: () => { pages.forEach(p => { if (!p.bg) { p.template = page.template; p.paper = page.paper; markDirty(p); } }); nb.template = page.template; nb.paper = page.paper; metaDirty = true; requestRender(); renderPagesPanel(); P.close(); toast('Applied to all pages'); } }, 'Apply to all pages'))), { pad: true });
     P.pop.style.width = '340px';
   }
-  let thumbObserver = null;
+  let thumbObserver = null, ppFilter = 'all';
   function togglePages() {
     const pp = $('#pages-panel');
     pp.hidden = !pp.hidden;
@@ -935,7 +1167,12 @@ window.Editor = (() => {
       const p = pages[+c.dataset.i]; if (p) drawThumb(c, p);
     }), { root: list, rootMargin: '200px' });
     const cur = currentPageIndex();
+    const tabs = $('#pp-tabs'); tabs.innerHTML = '';
+    const bmCount = pages.filter(p => p.bm).length;
+    tabs.append(seg([['all', `All pages · ${pages.length}`], ['bm', `🔖 Bookmarks · ${bmCount}`]], ppFilter, v => { ppFilter = v; renderPagesPanel(); }));
+    if (ppFilter === 'bm' && !bmCount) list.append(h('div', { class: 'pp-empty' }, 'No bookmarks yet. Tap the 🔖 button in the top bar to bookmark the page you’re on.'));
     pages.forEach((p, i) => {
+      if (ppFilter === 'bm' && !p.bm) return;
       const c = h('canvas', { class: 'pp-thumb', width: 240, height: Math.round(240 * p.h / PAGE_W), 'data-i': i });
       c.onclick = () => { scrollToPage(i); if (innerWidth < 700) togglePages(); else renderPagesPanel(); };
       const more = h('button', { class: 'icon-btn', title: 'Page options', html: svg('dots') });
@@ -943,13 +1180,15 @@ window.Editor = (() => {
         { icon: 'up', label: 'Move up', on: () => movePage(i, -1) },
         { icon: 'down', label: 'Move down', on: () => movePage(i, 1) },
         { icon: 'copy', label: 'Duplicate', on: () => duplicatePage(i) },
+        { icon: 'bookmark', label: p.bm ? 'Remove bookmark' : 'Bookmark', on: () => { p.bm = !p.bm; markDirty(p); updateHud(); renderPagesPanel(); } },
         { icon: 'layout', label: 'Template & paper', on: () => changeTemplate(i, more) },
         { icon: 'plus', label: 'Insert page after', on: () => { addPage(i + 1); renderPagesPanel(); } },
         { icon: 'erase', label: 'Clear page', on: () => clearPage(i) },
         '-',
         { icon: 'trash', label: 'Delete page', danger: true, on: () => deletePage(i) },
       ]);
-      list.append(h('div', { class: 'pp-item' + (i === cur ? ' cur' : '') }, c, h('div', { class: 'pp-row' }, h('span', {}, String(i + 1)), more)));
+      list.append(h('div', { class: 'pp-item' + (i === cur ? ' cur' : '') }, c, p.bm ? h('span', { class: 'ribbon' }) : null,
+        h('div', { class: 'pp-row' }, h('span', { style: { maxWidth: '96px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, p.bmTitle ? `${i + 1} · ${p.bmTitle}` : String(i + 1)), more)));
       thumbObserver.observe(c);
     });
   }
@@ -1009,6 +1248,13 @@ window.Editor = (() => {
   function moreMenu(anchor) {
     const cur = currentPageIndex();
     menu(anchor, [
+      { emoji: '⏱️', label: settings.timer ? 'Focus timer (running)' : 'Focus timer', on: () => Focus.dialog(anchor) },
+      { emoji: '🧘', label: 'Zen mode (full screen)', on: () => setZen(true) },
+      { emoji: '📼', label: 'Cover all study tape', on: () => setAllTape(true) },
+      { emoji: '👀', label: 'Reveal all study tape', on: () => setAllTape(false) },
+      '-',
+      innerWidth <= 520 ? { icon: 'plus', label: 'Add page', on: () => addPageMenu(anchor) } : null,
+      innerWidth <= 520 ? { icon: 'save', label: 'Export & share', on: () => exportMenu(anchor) } : null,
       { icon: 'layout', label: 'Page template & paper', on: () => changeTemplate(cur, anchor) },
       { icon: 'copy', label: 'Paste', on: paste },
       { icon: 'erase', label: 'Clear this page', on: () => clearPage(cur) },
@@ -1035,8 +1281,8 @@ window.Editor = (() => {
     if (mod) return;
     if (e.code === 'Space') { spaceDown = true; e.preventDefault(); return; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { deleteSel(); return; }
-    if (e.key === 'Escape') { sel = null; requestRender(); return; }
-    const map = { p: 'pen', h: 'hl', e: 'eraser', l: 'lasso', t: 'text' };
+    if (e.key === 'Escape') { if ($('#editor').classList.contains('zen')) setZen(false); sel = null; requestRender(); return; }
+    const map = { p: 'pen', h: 'hl', e: 'eraser', l: 'lasso', t: 'text', y: 'tape', k: 'laser' };
     if (map[e.key.toLowerCase()]) setTool(map[e.key.toLowerCase()]);
     if (e.key === 'PageDown') scrollToPage(Math.min(pages.length - 1, currentPageIndex() + 1));
     if (e.key === 'PageUp') scrollToPage(Math.max(0, currentPageIndex() - 1));

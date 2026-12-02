@@ -1,4 +1,4 @@
-/* Inkwell — app shell: storage, library, dialogs, import/export. */
+/* Inkwell — app shell: storage, library, subjects, focus timer, dialogs, import/export. */
 'use strict';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -26,12 +26,21 @@ const ICON = {
   save: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
   pdf: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 15h6M9 18h4"/>',
   image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
-  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
   palette: '<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1a1.6 1.6 0 0 1 1.6-1.7h2A5.6 5.6 0 0 0 22 11c0-5-4.5-9-10-9z"/>',
   layout: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
   up: '<path d="m18 15-6-6-6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', dots: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', erase: '<path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l9.6-9.6a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L13 21"/><path d="M22 21H7"/>',
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/>',
+  zen: '<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M9.9 4.2A9 9 0 0 1 12 4c6.4 0 10 8 10 8a16 16 0 0 1-2.2 3.2M6.6 6.6A16 16 0 0 0 2 12s3.6 8 10 8a9 9 0 0 0 5.4-1.6"/><path d="m2 2 20 20"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/>',
+  bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+  play: '<path d="M7 4v16l13-8z"/>', pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
 };
 const svg = (name, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24">${ICON[name] || ''}</svg>`;
 
@@ -45,7 +54,8 @@ function toast(msg, ms = 2200) {
 /* ---------- settings ---------- */
 const DEFAULT_SETTINGS = {
   theme: 'system', penOnly: 'auto', sideButton: 'eraser', fingerTaps: true, stab: 0.25,
-  holdToShape: true, lastBackup: 0,
+  holdToShape: true, lastBackup: 0, subjects: [], days: [], focusDay: { d: '', m: 0 }, focusTotal: 0,
+  timer: null, sounds: true, celebrations: true,
 };
 const settings = Object.assign({}, DEFAULT_SETTINGS, (() => { try { return JSON.parse(localStorage.getItem('inkwell.settings')) || {}; } catch { return {}; } })());
 function saveSettings() { try { localStorage.setItem('inkwell.settings', JSON.stringify(settings)); } catch {} }
@@ -60,11 +70,12 @@ const DB = {
   _p: null,
   open() {
     return this._p || (this._p = new Promise((res, rej) => {
-      const r = indexedDB.open('inkwell', 1);
+      const r = indexedDB.open('inkwell', 2);
       r.onupgradeneeded = () => {
         const d = r.result;
-        d.createObjectStore('notebooks', { keyPath: 'id' });
-        d.createObjectStore('pages', { keyPath: 'id' }).createIndex('nb', 'nb');
+        if (!d.objectStoreNames.contains('notebooks')) d.createObjectStore('notebooks', { keyPath: 'id' });
+        if (!d.objectStoreNames.contains('pages')) d.createObjectStore('pages', { keyPath: 'id' }).createIndex('nb', 'nb');
+        if (!d.objectStoreNames.contains('audio')) d.createObjectStore('audio', { keyPath: 'id' }).createIndex('nb', 'nb');
       };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
@@ -87,31 +98,41 @@ const DB = {
   del(s, k) { return this.run(s, 'readwrite', st => st.delete(k)); },
   delMany(s, ks) { return this.run(s, 'readwrite', st => { ks.forEach(k => st.delete(k)); }); },
   pagesOf(nb) { return this.run('pages', 'readonly', st => st.index('nb').getAll(nb)); },
+  audioOf(nb) { return this.run('audio', 'readonly', st => st.index('nb').getAll(nb)); },
 };
 async function persistStorage() {
   try { if (navigator.storage && navigator.storage.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch {}
 }
 
 /* ---------- data helpers ---------- */
-const COVERS = ['#2E3A59', '#4F46E5', '#0E7C66', '#C2410C', '#B4235A', '#A16207', '#475569', '#7C3AED', '#0369A1', '#1F2937', '#BE123C', '#15803D'];
+const COVERS = [
+  'linear-gradient(140deg,#6366F1,#A855F7)', 'linear-gradient(140deg,#EC4899,#F97316)', 'linear-gradient(140deg,#06B6D4,#3B82F6)',
+  'linear-gradient(140deg,#10B981,#0EA5E9)', 'linear-gradient(140deg,#F59E0B,#EF4444)', 'linear-gradient(140deg,#8B5CF6,#EC4899)',
+  'linear-gradient(140deg,#334155,#64748B)', 'linear-gradient(140deg,#0F172A,#4338CA)', 'linear-gradient(140deg,#14532D,#22C55E)',
+  'linear-gradient(140deg,#7C2D12,#D97706)', 'linear-gradient(140deg,#FB7185,#FDBA74)', 'linear-gradient(140deg,#67E8F9,#A78BFA)',
+];
+const SUBJECT_EMOJI = ['📘', '📗', '📕', '📙', '🧪', '🧬', '⚛️', '🧮', '📐', '💻', '🎨', '🎵', '🌍', '📜', '💼', '🧠', '✍️', '⭐', '🏛️', '🩺', '⚖️', '📊', '🗣️', '🌱'];
+const SUBJECT_COLORS = ['#E0E7FF', '#FCE7F3', '#DCFCE7', '#FEF3C7', '#CFFAFE', '#EDE9FE', '#FFE4E6', '#E2E8F0'];
+const subjectById = id => settings.subjects.find(s => s.id === id);
+
 function newPage(nbId, template, paper, size) {
   return { id: uid(), nb: nbId, template: template || 'lined', paper: paper || 'white', h: PAGE_SIZES[size] || PAGE_SIZES.a4, bg: null, items: [] };
 }
-async function createNotebook({ title, cover, template, paper, size }) {
+async function createNotebook({ title, cover, template, paper, size, folder }) {
   const id = uid(), now = Date.now();
   const p = newPage(id, template, paper, size);
-  const nb = { id, title: title || 'Untitled', cover: cover || COVERS[1], template, paper, size, created: now, updated: now, pageIds: [p.id], fav: false, trashed: 0, thumb: null, text: '' };
+  const nb = { id, title: title || 'Untitled', cover: cover || COVERS[0], template, paper, size, folder: folder || null, created: now, updated: now, pageIds: [p.id], fav: false, trashed: 0, thumb: null, text: '', recs: 0 };
   await DB.put('pages', p); await DB.put('notebooks', nb);
   return nb;
 }
 function fmtDate(t) {
   const d = new Date(t), now = new Date();
-  const sameDay = d.toDateString() === now.toDateString();
-  if (sameDay) return 'Today, ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return 'Today, ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const y = new Date(now); y.setDate(now.getDate() - 1);
   if (d.toDateString() === y.toDateString()) return 'Yesterday';
   return d.toLocaleDateString([], { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
 }
+const fmtTime = s => { s = Math.max(0, Math.floor(s)); const m = Math.floor(s / 60); return `${m}:${String(s % 60).padStart(2, '0')}`; };
 const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
 const dataURLToBlob = async u => (await fetch(u)).blob();
 function download(blob, name) {
@@ -127,6 +148,95 @@ async function shareOrDownload(blob, name) {
   download(blob, name);
 }
 const safeName = s => (s || 'notebook').replace(/[\\/:*?"<>|]+/g, '_').trim().slice(0, 80) || 'notebook';
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/* ---------- fun: confetti & chime ---------- */
+function confetti(n = 140) {
+  if (!settings.celebrations || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = $('#confetti'), x = c.getContext('2d'), dpr = devicePixelRatio || 1;
+  c.width = innerWidth * dpr; c.height = innerHeight * dpr; x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cols = ['#6366F1', '#A855F7', '#EC4899', '#F59E0B', '#10B981', '#06B6D4', '#FDE047'];
+  const P = Array.from({ length: n }, () => ({
+    x: innerWidth / 2 + (Math.random() - .5) * 160, y: innerHeight * .35, vx: (Math.random() - .5) * 15, vy: -Math.random() * 15 - 5,
+    r: Math.random() * Math.PI, vr: (Math.random() - .5) * .35, w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, c: cols[Math.floor(Math.random() * cols.length)],
+  }));
+  const t0 = performance.now();
+  (function step(now) {
+    x.clearRect(0, 0, innerWidth, innerHeight);
+    for (const p of P) {
+      p.vy += .42; p.vx *= .985; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 2))); x.restore();
+    }
+    if (now - t0 < 3200) requestAnimationFrame(step); else x.clearRect(0, 0, innerWidth, innerHeight);
+  })(t0);
+}
+function chime() {
+  if (!settings.sounds) return;
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.12;
+      o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.75);
+    });
+  } catch {}
+}
+
+/* ---------- streaks ---------- */
+function streak() {
+  const set = new Set(settings.days); let n = 0; const d = new Date();
+  if (!set.has(dayKey(d))) d.setDate(d.getDate() - 1);
+  while (set.has(dayKey(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function markActiveDay() {
+  const k = dayKey();
+  if (settings.days.includes(k)) return;
+  settings.days.push(k); settings.days = settings.days.slice(-400); saveSettings();
+  const s = streak();
+  if ([3, 7, 14, 21, 30, 50, 100, 200, 365].includes(s)) { setTimeout(() => { confetti(); chime(); toast(`🔥 ${s}-day writing streak! Keep it going`, 3500); }, 300); }
+}
+
+/* ---------- focus timer (Pomodoro) ---------- */
+const Focus = {
+  iv: null,
+  start(min) {
+    settings.timer = { end: Date.now() + min * 60000, total: min }; saveSettings();
+    toast(`Focus for ${min} minutes — you've got this ✨`); this.run();
+  },
+  stop(done) {
+    const t = settings.timer; settings.timer = null;
+    clearInterval(this.iv); this.iv = null; $('#focus-pill').hidden = true;
+    if (done && t) {
+      const k = dayKey();
+      if (settings.focusDay.d !== k) settings.focusDay = { d: k, m: 0 };
+      settings.focusDay.m += t.total; settings.focusTotal += t.total;
+      confetti(180); chime(); navigator.vibrate?.([30, 60, 30]);
+      toast(`🎉 Focus session done! ${settings.focusDay.m} min today. Take a 5-minute break.`, 4500);
+    }
+    saveSettings();
+    if (done) Library.renderHero();
+  },
+  run() {
+    const pill = $('#focus-pill'); clearInterval(this.iv);
+    const tick = () => {
+      const t = settings.timer; if (!t) return this.stop(false);
+      const left = (t.end - Date.now()) / 1000;
+      if (left <= 0) return this.stop(true);
+      pill.hidden = false;
+      pill.innerHTML = `<span class="ring" style="--p:${1 - left / (t.total * 60)}"></span>Focus · ${fmtTime(left)}`;
+    };
+    tick(); this.iv = setInterval(tick, 1000);
+  },
+  dialog(anchor) {
+    const grid = h('div', { class: 'timer-grid' });
+    [[15, 'Quick'], [25, 'Pomodoro'], [45, 'Deep'], [60, 'Marathon']].forEach(([m, l]) =>
+      grid.append(h('button', { onclick: () => { P.close(); this.start(m); } }, String(m), h('small', {}, l))));
+    const P = popover(anchor, h('div', {}, h('h4', {}, '⏱ Focus timer'), grid,
+      h('p', { style: { margin: '12px 0 0', fontSize: '12.5px', color: 'var(--muted)' } }, 'Write without distractions. You get a little celebration when the session ends.')), { pad: true });
+  },
+};
+function focusTodayMin() { return settings.focusDay.d === dayKey() ? settings.focusDay.m : 0; }
 
 /* ---------- overlays: modal, popover, menu ---------- */
 const layer = $('#layer');
@@ -143,18 +253,22 @@ function popover(anchor, content, opts = {}) {
   const scrim = h('div', { class: 'scrim clear', onpointerdown: e => { if (e.target === scrim) close(); } });
   const pop = h('div', { class: 'pop' + (opts.pad ? ' pad' : '') }, content);
   scrim.append(pop); layer.append(scrim);
-  const r = anchor.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
-  let x = r.left + r.width / 2 - pw / 2, y = r.bottom + 8;
-  if (y + ph > innerHeight - 8) y = Math.max(8, r.top - ph - 8);
-  x = clamp(x, 8, innerWidth - pw - 8);
-  pop.style.left = x + 'px'; pop.style.top = y + 'px';
+  const place = () => {
+    const r = anchor.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+    let x = r.left + r.width / 2 - pw / 2, y = r.bottom + 8;
+    if (y + ph > innerHeight - 8) y = Math.max(8, r.top - ph - 8);
+    x = clamp(x, 8, innerWidth - pw - 8);
+    pop.style.left = x + 'px'; pop.style.top = y + 'px';
+  };
+  place();
   function close() { scrim.remove(); opts.onClose?.(); }
-  return { close, pop };
+  return { close, pop, place };
 }
 function menu(anchor, items) {
   let P;
-  const list = items.map(it => it === '-' ? h('div', { class: 'menu-sep' }) :
-    h('button', { class: 'menu-item' + (it.danger ? ' danger' : ''), html: svg(it.icon) + `<span>${it.label}</span>`, onclick: () => { P.close(); it.on(); } }));
+  const list = items.filter(Boolean).map(it => it === '-' ? h('div', { class: 'menu-sep' }) :
+    h('button', { class: 'menu-item' + (it.danger ? ' danger' : ''), html: (it.emoji ? `<span class="emo">${it.emoji}</span>` : svg(it.icon)) + '<span></span>', onclick: () => { P.close(); it.on(); } }));
+  items.filter(Boolean).forEach((it, i) => { if (it !== '-') list[i].lastChild.textContent = it.label; });
   P = popover(anchor, list);
   return P;
 }
@@ -192,29 +306,65 @@ function tplPreview(tpl, paper) {
   drawTemplate(x, tpl, paper, ph, 4.5);
   return c;
 }
+function pickerRow(list, current, render, onPick) {
+  const wrap = h('div', { class: 'opts' });
+  const draw = () => { wrap.innerHTML = ''; list.forEach(v => { const b = render(v, v === current); b.onclick = () => { current = v; onPick(v); draw(); }; wrap.append(b); }); };
+  draw(); return wrap;
+}
+
+/* ---------- subjects (folders) ---------- */
+function subjectDialog(subj) {
+  const st = subj ? { ...subj } : { id: uid(), name: '', emoji: SUBJECT_EMOJI[Math.floor(Math.random() * 12)], color: SUBJECT_COLORS[Math.floor(Math.random() * SUBJECT_COLORS.length)] };
+  const name = h('input', { class: 'input', placeholder: 'e.g. Physics, History, Work…', value: st.name });
+  const body = h('div', {},
+    h('label', { class: 'field' }, h('span', {}, 'Name'), name),
+    h('div', { class: 'field' }, h('span', {}, 'Icon'), pickerRow(SUBJECT_EMOJI, st.emoji, (e, on) => h('button', { class: 'emo-btn' + (on ? ' on' : '') }, e), e => { st.emoji = e; })),
+    h('div', { class: 'field' }, h('span', {}, 'Colour'), pickerRow(SUBJECT_COLORS, st.color, (c, on) => h('button', { class: 'dotc' + (on ? ' on' : ''), style: { '--c': c } }), c => { st.color = c; })),
+  );
+  const save = () => {
+    st.name = name.value.trim(); if (!st.name) { toast('Give the subject a name'); return false; }
+    const i = settings.subjects.findIndex(s => s.id === st.id);
+    if (i >= 0) settings.subjects[i] = st; else settings.subjects.push(st);
+    saveSettings(); if (!subj) Library.filter = 's:' + st.id; Library.render();
+  };
+  const m = modal(subj ? 'Edit subject' : 'New subject', body, [{ label: 'Cancel' }, { label: subj ? 'Save' : 'Create', cls: 'primary', on: save }]);
+  name.addEventListener('keydown', e => { if (e.key === 'Enter' && save() !== false) m.close(); });
+  setTimeout(() => name.focus(), 50);
+}
+async function deleteSubject(s) {
+  if (!(await confirmDialog(`Delete “${s.name}”?`, 'Notebooks inside are kept and moved to All notebooks.', 'Delete subject'))) return;
+  settings.subjects = settings.subjects.filter(x => x.id !== s.id); saveSettings();
+  for (const nb of Library.list.filter(n => n.folder === s.id)) { nb.folder = null; await DB.put('notebooks', nb); }
+  if (Library.filter === 's:' + s.id) Library.filter = 'all';
+  Library.render();
+}
 
 /* ---------- new notebook dialog ---------- */
 function newNotebookDialog(defaults = {}) {
-  const st = { title: '', cover: COVERS[Math.floor(Math.random() * COVERS.length)], template: 'lined', paper: 'white', size: 'a4', ...defaults };
+  const cur = Library.filter.startsWith('s:') ? Library.filter.slice(2) : null;
+  const st = { title: '', cover: COVERS[Math.floor(Math.random() * COVERS.length)], template: 'lined', paper: 'white', size: 'a4', folder: cur, ...defaults };
   const title = h('input', { class: 'input', placeholder: 'Untitled notebook', value: st.title });
-  const covers = h('div', { class: 'opts' });
-  COVERS.forEach(c => covers.append(h('button', { class: 'cov' + (c === st.cover ? ' on' : ''), style: { '--c': c }, 'aria-label': 'Cover colour', onclick: e => { st.cover = c; [...covers.children].forEach(b => b.classList.remove('on')); e.currentTarget.classList.add('on'); } })));
   const tpls = h('div', { class: 'opts' });
   const drawTpls = () => {
     tpls.innerHTML = '';
     TEMPLATES.forEach(([k, label]) => tpls.append(h('button', { class: 'tpl' + (k === st.template ? ' on' : ''), onclick: () => { st.template = k; drawTpls(); } }, tplPreview(k, st.paper), label)));
   };
   drawTpls();
+  const subj = h('select', { class: 'input' }, h('option', { value: '' }, 'No subject'), settings.subjects.map(s => h('option', { value: s.id, selected: s.id === st.folder }, `${s.emoji}  ${s.name}`)));
   const body = h('div', {},
     h('label', { class: 'field' }, h('span', {}, 'Title'), title),
-    h('div', { class: 'field' }, h('span', {}, 'Cover'), covers),
+    settings.subjects.length ? h('label', { class: 'field' }, h('span', {}, 'Subject'), subj) : null,
+    h('div', { class: 'field' }, h('span', {}, 'Cover'), pickerRow(COVERS, st.cover, (c, on) => h('button', { class: 'cov' + (on ? ' on' : ''), style: { '--c': c }, 'aria-label': 'Cover' }), c => { st.cover = c; })),
     h('div', { class: 'field' }, h('span', {}, 'Paper template'), tpls),
     h('div', { class: 'field' }, h('span', {}, 'Paper colour'), seg([['white', 'White'], ['cream', 'Cream'], ['gray', 'Grey'], ['dark', 'Dark'], ['green', 'Board']], st.paper, v => { st.paper = v; drawTpls(); })),
     h('div', { class: 'field' }, h('span', {}, 'Page size'), seg([['a4', 'A4'], ['letter', 'Letter'], ['square', 'Square'], ['wide', '16:9']], st.size, v => { st.size = v; })),
   );
   const create = async () => {
     st.title = title.value.trim() || 'Untitled';
+    st.folder = subj.value || null;
+    const first = !(await DB.all('notebooks')).length;
     const nb = await createNotebook(st);
+    if (first) setTimeout(() => { confetti(); toast('Your first notebook 🎉 Happy writing!'); }, 400);
     openNotebook(nb.id);
   };
   const m = modal('New notebook', body, [{ label: 'Cancel' }, { label: 'Create', cls: 'primary', on: create }]);
@@ -231,14 +381,16 @@ function settingsDialog() {
       seg([['eraser', 'Erase'], ['lasso', 'Lasso'], ['none', 'Nothing']], settings.sideButton, v => { settings.sideButton = v; saveSettings(); })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Hold to draw shapes'), h('small', {}, 'Pause at the end of a stroke to snap it to a line, circle, rectangle…')),
       toggle(settings.holdToShape, v => { settings.holdToShape = v; saveSettings(); })),
-    h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Finger tap gestures'), h('small', {}, 'Two-finger tap = undo, three-finger tap = redo.')),
+    h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Finger tap gestures'), h('small', {}, 'Two-finger tap = undo, three-finger tap = redo, one-finger tap on study tape = reveal.')),
       toggle(settings.fingerTaps, v => { settings.fingerTaps = v; saveSettings(); })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Ink smoothing'), h('small', {}, 'Higher = smoother lines, lower = more direct.')),
       h('input', { type: 'range', class: 'range', min: 0, max: 0.6, step: 0.05, value: settings.stab, style: { maxWidth: '160px' }, oninput: e => { settings.stab = +e.target.value; saveSettings(); } })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Appearance')),
       seg([['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], settings.theme, v => { settings.theme = v; saveSettings(); applyTheme(); })),
+    h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Celebrations & sounds'), h('small', {}, 'Confetti and a chime for streaks and finished focus sessions.')),
+      toggle(settings.celebrations, v => { settings.celebrations = settings.sounds = v; saveSettings(); if (v) confetti(60); })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Backup'), h('small', { id: 'st-usage' }, 'Your notes live on this device. Back up regularly.')),
-      h('div', { class: 'opts' }, h('button', { class: 'btn small', onclick: () => backupAll() }, 'Back up all'), h('button', { class: 'btn small', onclick: () => $('#f-backup').click() }, 'Restore'))),
+      h('div', { class: 'opts' }, h('button', { class: 'btn small primary', onclick: () => backupAll() }, 'Back up all'), h('button', { class: 'btn small', onclick: () => $('#f-backup').click() }, 'Restore'))),
   );
   modal('Settings', rows, [{ label: 'Done', cls: 'primary' }]);
   navigator.storage?.estimate?.().then(e => {
@@ -248,42 +400,43 @@ function settingsDialog() {
 
 /* ---------- backup / restore ---------- */
 async function serializeNotebook(nb) {
-  const pages = await DB.pagesOf(nb.id);
-  const byId = new Map(pages.map(p => [p.id, p]));
+  const pages = await DB.pagesOf(nb.id), byId = new Map(pages.map(p => [p.id, p]));
   const out = [];
-  for (const pid of nb.pageIds) {
-    const p = byId.get(pid); if (!p) continue;
-    out.push({ ...p, bg: p.bg ? await blobToDataURL(p.bg) : null });
-  }
-  return { ...nb, pages: out };
+  for (const pid of nb.pageIds) { const p = byId.get(pid); if (p) out.push({ ...p, bg: p.bg ? await blobToDataURL(p.bg) : null }); }
+  const audio = [];
+  for (const a of await DB.audioOf(nb.id)) audio.push({ ...a, blob: await blobToDataURL(a.blob) });
+  return { ...nb, pages: out, audio };
 }
 async function backupNotebooks(nbs, name) {
   toast('Preparing backup…', 6000);
-  const data = { app: 'inkwell', v: 1, exported: Date.now(), notebooks: [] };
+  const data = { app: 'inkwell', v: 2, exported: Date.now(), subjects: settings.subjects, notebooks: [] };
   for (const nb of nbs) data.notebooks.push(await serializeNotebook(nb));
-  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-  await shareOrDownload(blob, name);
-  toast('Backup saved');
+  await shareOrDownload(new Blob([JSON.stringify(data)], { type: 'application/json' }), name);
+  toast('Backup saved ✅');
 }
 async function backupAll() {
   const nbs = (await DB.all('notebooks')).filter(n => !n.trashed);
   if (!nbs.length) return toast('Nothing to back up yet');
-  await backupNotebooks(nbs, `Inkwell-backup-${new Date().toISOString().slice(0, 10)}.inkwell`);
+  await backupNotebooks(nbs, `Inkwell-backup-${dayKey()}.inkwell`);
   settings.lastBackup = Date.now(); saveSettings(); Library.render();
 }
 async function restoreBackup(file) {
   try {
     const data = JSON.parse(await file.text());
     if (data.app !== 'inkwell' || !Array.isArray(data.notebooks)) throw new Error('Not an Inkwell backup');
+    for (const s of data.subjects || []) if (!subjectById(s.id)) settings.subjects.push(s);
+    saveSettings();
     let n = 0;
     for (const nb of data.notebooks) {
-      const pages = nb.pages || []; delete nb.pages;
+      const pages = nb.pages || [], audio = nb.audio || []; delete nb.pages; delete nb.audio;
       const fixed = [];
       for (const p of pages) fixed.push({ ...p, nb: nb.id, bg: p.bg ? await dataURLToBlob(p.bg) : null });
       nb.pageIds = fixed.map(p => p.id);
-      await DB.putMany('pages', fixed); await DB.put('notebooks', nb); n++;
+      await DB.putMany('pages', fixed);
+      for (const a of audio) await DB.put('audio', { ...a, nb: nb.id, blob: await dataURLToBlob(a.blob) });
+      await DB.put('notebooks', nb); n++;
     }
-    toast(`Restored ${n} notebook${n === 1 ? '' : 's'}`);
+    toast(`Restored ${n} notebook${n === 1 ? '' : 's'} ✅`);
     Library.load();
   } catch (e) { toast('Could not restore: ' + e.message, 3500); }
 }
@@ -317,14 +470,37 @@ async function importPDF(file) {
       pages.push({ id: uid(), nb: id, template: 'blank', paper: 'white', h: Math.round(PAGE_W * vp.height / vp.width), bg, items: [] });
       pg.cleanup();
     }
-    const nb = { id, title: file.name.replace(/\.pdf$/i, ''), cover: '#B4235A', template: 'blank', paper: 'white', size: 'a4', created: now, updated: now, pageIds: pages.map(p => p.id), fav: false, trashed: 0, thumb: null, text: '' };
+    // keep the PDF's own chapters as page bookmarks
+    try {
+      for (const o of (await doc.getOutline()) || []) {
+        let dest = o.dest; if (typeof dest === 'string') dest = await doc.getDestination(dest);
+        if (dest && dest[0]) { const idx = await doc.getPageIndex(dest[0]); if (pages[idx]) { pages[idx].bm = true; pages[idx].bmTitle = o.title; } }
+      }
+    } catch {}
+    const folder = Library.filter.startsWith('s:') ? Library.filter.slice(2) : null;
+    const nb = { id, title: file.name.replace(/\.pdf$/i, ''), cover: COVERS[1], template: 'blank', paper: 'white', size: 'a4', folder, created: now, updated: now, pageIds: pages.map(p => p.id), fav: false, trashed: 0, thumb: null, text: '', recs: 0 };
     await DB.putMany('pages', pages); await DB.put('notebooks', nb);
-    toast(`Imported ${pages.length} pages — write on them!`);
+    toast(`Imported ${pages.length} pages — write on them! ✍️`);
     openNotebook(id);
   } catch (e) { toast('PDF import failed: ' + e.message, 4000); }
 }
 
 /* ---------- library ---------- */
+const GREETS = [[5, 'Up late', '🌙'], [12, 'Good morning', '☀️'], [17, 'Good afternoon', '🌤️'], [22, 'Good evening', '🌆'], [24, 'Up late', '🌙']];
+const LINES = ['Small notes, big ideas.', 'Your best ideas deserve good paper.', 'Write it down — future you will thank you.', 'One page at a time.', 'Ready when your pen is.', 'Think on paper, beautifully.'];
+const TIPS = [
+  'Pause at the end of a stroke to snap a perfect circle or line.',
+  'Hold the S Pen button to erase without switching tools.',
+  'Two-finger tap = undo. Three-finger tap = redo.',
+  'Use study tape to hide answers, then tap to reveal while revising.',
+  'Hit the mic while you write — tap any ink later to hear that moment.',
+  'Rainbow and neon pens live in the pen options. Tap the pen twice!',
+  'Zen mode hides everything except your page.',
+  'Lasso a drawing, then pull the corner to resize it.',
+];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const heroLine = pick(LINES), heroTip = pick(TIPS);
+
 const Library = {
   list: [], filter: 'all', q: '',
   async load() { this.list = await DB.all('notebooks'); await this.purgeTrash(); this.render(); },
@@ -333,57 +509,110 @@ const Library = {
     for (const n of old) await deleteForever(n, true);
     if (old.length) this.list = await DB.all('notebooks');
   },
+  active() { return this.list.filter(n => !n.trashed); },
+  renderHero() {
+    const hero = $('#hero'); if (!hero) return;
+    const hr = new Date().getHours(), g = GREETS.find(x => hr < x[0]);
+    const act = this.active(), pagesN = act.reduce((s, n) => s + n.pageIds.length, 0), st = streak();
+    hero.innerHTML = '';
+    hero.append(
+      h('div', { class: 'hero-text' },
+        h('h1', {}, `${g[1]} ${g[2]}`),
+        h('p', {}, `${new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })} · ${heroLine}`),
+        h('div', { class: 'hero-btns' },
+          h('button', { class: 'btn white', onclick: () => newNotebookDialog(), html: svg('plus') + 'New notebook' }),
+          h('button', { class: 'btn glass', onclick: e => Focus.dialog(e.currentTarget), html: svg('timer') + 'Focus timer' }),
+          h('button', { class: 'btn glass hide-sm', onclick: () => $('#f-pdf').click(), html: svg('pdf') + 'Import PDF' })),
+        h('div', { class: 'tip' }, h('i', {}, 'TIP'), heroTip)),
+      h('div', { class: 'stats' },
+        h('div', { class: 'stat' }, h('b', {}, `${st} 🔥`), h('span', {}, 'day streak')),
+        h('div', { class: 'stat' }, h('b', {}, String(act.length)), h('span', {}, 'notebooks')),
+        h('div', { class: 'stat' }, h('b', {}, String(pagesN)), h('span', {}, 'pages')),
+        h('div', { class: 'stat' }, h('b', {}, `${focusTodayMin()}m`), h('span', {}, 'focus today'))));
+  },
+  renderNav() {
+    const act = this.active(), nav = $('#side-nav'), chips = $('#chips');
+    nav.innerHTML = ''; chips.innerHTML = '';
+    const link = (key, label, iconHtml, count, extra, chipLabel) => {
+      const b = h('button', { class: 'side-link' + (this.filter === key ? ' on' : ''), onclick: () => { this.filter = key; this.render(); $('#lib-scroll').scrollTop = 0; } });
+      b.innerHTML = iconHtml; b.append(h('span', {}, label));
+      if (count != null) b.append(h('span', { class: 'n' }, String(count)));
+      if (extra) b.append(extra);
+      nav.append(b);
+      chips.append(h('button', { class: 'chip' + (this.filter === key ? ' on' : ''), onclick: () => { this.filter = key; this.render(); } }, chipLabel || label));
+    };
+    link('all', 'All notebooks', svg('book'), act.length);
+    link('fav', 'Favourites', svg('star'), act.filter(n => n.fav).length);
+    nav.append(h('div', { class: 'side-label' }, 'Subjects', h('button', { title: 'New subject', html: svg('plus'), onclick: () => subjectDialog() })));
+    for (const s of settings.subjects) {
+      const x = h('span', { class: 'x', title: 'Subject options', html: svg('dots') });
+      x.onclick = e => { e.stopPropagation(); menu(x, [{ icon: 'edit', label: 'Edit subject', on: () => subjectDialog(s) }, { icon: 'trash', label: 'Delete subject', danger: true, on: () => deleteSubject(s) }]); };
+      const emo = h('span', { class: 'emo', style: { '--sc': s.color } }, s.emoji);
+      link('s:' + s.id, s.name, emo.outerHTML, act.filter(n => n.folder === s.id).length, x, `${s.emoji} ${s.name}`);
+    }
+    if (!settings.subjects.length) nav.append(h('button', { class: 'side-link', style: { color: 'var(--muted)' }, onclick: () => subjectDialog(), html: svg('folder') + '<span>Add a subject…</span>' }));
+    nav.append(h('div', { class: 'side-label' }, 'More'));
+    link('trash', 'Trash', svg('trash'), this.list.filter(n => n.trashed).length || null);
+    chips.append(h('button', { class: 'chip', onclick: () => subjectDialog() }, '+ Subject'));
+  },
   render() {
+    if (this.filter.startsWith('s:') && !subjectById(this.filter.slice(2))) this.filter = 'all';
+    this.renderHero(); this.renderNav();
     const grid = $('#grid'); grid.innerHTML = '';
-    const q = this.q.toLowerCase(), sort = $('#sort').value;
-    let items = this.list.filter(n => this.filter === 'trash' ? n.trashed : !n.trashed && (this.filter !== 'fav' || n.fav));
-    if (q) items = items.filter(n => (n.title || '').toLowerCase().includes(q) || (n.text || '').toLowerCase().includes(q));
+    const q = this.q.toLowerCase(), sort = $('#sort').value, f = this.filter;
+    const subj = f.startsWith('s:') ? subjectById(f.slice(2)) : null;
+    $('#lib-heading').textContent = q ? `Results for “${this.q}”` : f === 'fav' ? '⭐ Favourites' : f === 'trash' ? '🗑️ Trash' : subj ? `${subj.emoji} ${subj.name}` : 'All notebooks';
+    let items = this.list.filter(n => f === 'trash' ? n.trashed : !n.trashed && (f !== 'fav' || n.fav) && (!subj || n.folder === subj.id));
+    if (q) items = this.list.filter(n => !n.trashed && ((n.title || '').toLowerCase().includes(q) || (n.text || '').toLowerCase().includes(q) || (subjectById(n.folder)?.name || '').toLowerCase().includes(q)));
     items.sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title) : (b[sort] || 0) - (a[sort] || 0));
-    if (this.filter === 'all' && !q) {
+    if ((f === 'all' || subj) && !q) {
       grid.append(h('button', { class: 'card new-card', onclick: () => newNotebookDialog() },
         h('div', { class: 'cover', html: `<div class="plus">${svg('plus')}</div>` }),
-        h('div', { class: 'card-meta' }, h('div', { class: 'tt' }, h('div', { class: 'card-title' }, 'New notebook'), h('div', { class: 'card-date' }, 'Blank, ruled, grid…')))));
+        h('div', { class: 'card-meta' }, h('div', { class: 'tt' }, h('div', { class: 'card-title' }, 'New notebook'), h('div', { class: 'card-date' }, subj ? `in ${subj.name}` : 'Ruled, grid, dotted…')))));
     }
-    if (this.filter === 'trash' && items.length) {
+    if (f === 'trash' && items.length) {
       grid.append(h('div', { class: 'empty', style: { padding: '0 0 4px', textAlign: 'left' } }, 'Notebooks in Trash are deleted after 30 days. ',
         h('button', { class: 'btn small', style: { marginLeft: '8px' }, onclick: async () => { if (await confirmDialog('Empty Trash?', 'This permanently deletes every notebook in Trash.')) { for (const n of items) await deleteForever(n, true); this.load(); } } }, 'Empty Trash')));
     }
-    for (const nb of items) grid.append(this.card(nb));
-    if (!items.length && (this.filter !== 'all' || q)) {
-      grid.append(h('div', { class: 'empty' }, h('b', {}, q ? 'No matches' : this.filter === 'fav' ? 'No favourites yet' : 'Trash is empty'),
-        q ? 'Search looks in titles and typed text boxes.' : this.filter === 'fav' ? 'Tap ⋯ on a notebook and choose Favourite.' : 'Deleted notebooks wait here for 30 days.'));
+    items.forEach((nb, i) => { const c = this.card(nb); c.style.animationDelay = Math.min(i, 12) * 25 + 'ms'; grid.append(c); });
+    if (!items.length && (f !== 'all' || q)) {
+      const [emo, title, text] = q ? ['🔎', 'No matches', 'Search looks in titles, subjects and typed text boxes.'] : f === 'fav' ? ['⭐', 'No favourites yet', 'Tap ⋯ on a notebook and choose Favourite.'] : f === 'trash' ? ['🧹', 'Trash is empty', 'Deleted notebooks wait here for 30 days.'] : ['📚', 'Nothing here yet', 'Create a notebook above or move one here with ⋯ → Move to subject.'];
+      grid.append(h('div', { class: 'empty' }, h('span', { class: 'big' }, emo), h('b', {}, title), text));
     }
     // backup reminder — notes only live on this device
-    const banner = $('#banner'), active = this.list.filter(n => !n.trashed);
+    const banner = $('#banner'), active = this.active();
     const stale = active.length && Date.now() - (settings.lastBackup || 0) > 7 * 864e5 && active.some(n => n.updated > (settings.lastBackup || 0));
     banner.hidden = !stale;
     if (stale) {
       banner.innerHTML = '';
-      banner.append(h('span', { html: svg('save') }), h('span', {}, settings.lastBackup ? 'It’s been a week since your last backup.' : 'Your notes are stored on this tablet only. Keep a backup file safe.'),
-        h('span', { class: 'spacer' }), h('button', { class: 'btn small primary', onclick: backupAll }, 'Back up now'),
+      banner.append(h('span', { class: 'bi', html: svg('save') }), h('span', { style: { flex: '1 1 200px' } }, settings.lastBackup ? 'It’s been a week since your last backup.' : 'Your notes are stored on this tablet only. Keep a backup file somewhere safe.'),
+        h('button', { class: 'btn small primary', onclick: backupAll }, 'Back up now'),
         h('button', { class: 'btn small ghost', onclick: () => { settings.lastBackup = Date.now() - 4 * 864e5; saveSettings(); banner.hidden = true; } }, 'Later'));
     }
   },
   card(nb) {
     const more = h('button', { class: 'more', 'aria-label': 'Notebook options', html: svg('dots') });
-    const cover = h('div', { class: 'cover', style: { '--cc': nb.cover } },
-      h('div', { class: 'thumb', style: nb.thumb ? { backgroundImage: `url(${nb.thumb})` } : { background: (PAPERS[nb.paper] || PAPERS.white).bg } }),
-      h('div', { class: 'spine' }), h('div', { class: 'band' }),
+    const s = subjectById(nb.folder);
+    const cover = h('button', { class: 'cover', style: { '--cc': nb.cover }, onclick: () => nb.trashed ? toast('Restore it from Trash to open') : openNotebook(nb.id) },
+      h('div', { class: 'spine' }),
+      h('div', { class: 'label' }, s ? `${s.emoji} ${s.name}` : '✦ Notebook'),
+      h('div', { class: 'sheet', style: nb.thumb ? { backgroundImage: `url(${nb.thumb})` } : { background: (PAPERS[nb.paper] || PAPERS.white).bg } }),
       nb.fav ? h('div', { class: 'fav', html: svg('star') }) : null,
+      nb.recs ? h('div', { class: 'rec-badge' }, `🎙 ${nb.recs}`) : null,
       h('div', { class: 'pcount' }, `${nb.pageIds.length} page${nb.pageIds.length === 1 ? '' : 's'}`));
-    const card = h('div', { class: 'card' },
-      h('button', { style: { display: 'block', textAlign: 'left' }, onclick: () => nb.trashed ? toast('Restore it from Trash to open') : openNotebook(nb.id) }, cover),
+    const card = h('div', { class: 'card' }, cover,
       h('div', { class: 'card-meta' }, h('div', { class: 'tt' }, h('div', { class: 'card-title' }, nb.title), h('div', { class: 'card-date' }, fmtDate(nb.updated))), more));
     more.onclick = () => {
       if (nb.trashed) return menu(more, [
         { icon: 'restore', label: 'Restore', on: async () => { nb.trashed = 0; await DB.put('notebooks', nb); this.render(); toast('Restored'); } },
-        { icon: 'trash', label: 'Delete forever', danger: true, on: async () => { if (await confirmDialog('Delete forever?', `“${nb.title}” will be permanently deleted.`)) { await deleteForever(nb); } } },
+        { icon: 'trash', label: 'Delete forever', danger: true, on: async () => { if (await confirmDialog('Delete forever?', `“${nb.title}” will be permanently deleted.`)) await deleteForever(nb); } },
       ]);
       menu(more, [
         { icon: 'open', label: 'Open', on: () => openNotebook(nb.id) },
         { icon: 'edit', label: 'Rename', on: async () => { const t = await promptDialog('Rename notebook', nb.title); if (t) { nb.title = t; await DB.put('notebooks', nb); this.render(); } } },
         { icon: 'star', label: nb.fav ? 'Remove from favourites' : 'Favourite', on: async () => { nb.fav = !nb.fav; await DB.put('notebooks', nb); this.render(); } },
-        { icon: 'palette', label: 'Cover colour', on: () => coverDialog(nb) },
+        { icon: 'folder', label: 'Move to subject', on: () => moveDialog(nb, more) },
+        { icon: 'palette', label: 'Change cover', on: () => coverDialog(nb) },
         { icon: 'copy', label: 'Duplicate', on: () => duplicateNotebook(nb) },
         { icon: 'save', label: 'Back up this notebook', on: () => backupNotebooks([nb], safeName(nb.title) + '.inkwell') },
         '-',
@@ -393,20 +622,29 @@ const Library = {
     return card;
   },
 };
+function moveDialog(nb, anchor) {
+  const set = async id => { nb.folder = id; await DB.put('notebooks', nb); Library.render(); toast(id ? `Moved to ${subjectById(id).name}` : 'Removed from subject'); };
+  menu(anchor, [
+    ...settings.subjects.map(s => ({ emoji: s.emoji, label: s.name + (nb.folder === s.id ? '  ✓' : ''), on: () => set(s.id) })),
+    settings.subjects.length ? '-' : null,
+    { icon: 'plus', label: 'New subject…', on: () => subjectDialog() },
+    nb.folder ? { icon: 'x', label: 'No subject', on: () => set(null) } : null,
+  ]);
+}
 function coverDialog(nb) {
-  const opts = h('div', { class: 'opts' });
-  COVERS.forEach(c => opts.append(h('button', { class: 'cov' + (c === nb.cover ? ' on' : ''), style: { '--c': c }, onclick: async () => { nb.cover = c; await DB.put('notebooks', nb); m.close(); Library.render(); } })));
-  const m = modal('Cover colour', opts, [{ label: 'Close' }]);
+  const m = modal('Choose a cover', pickerRow(COVERS, nb.cover, (c, on) => h('button', { class: 'cov' + (on ? ' on' : ''), style: { '--c': c } }), async c => { nb.cover = c; await DB.put('notebooks', nb); Library.render(); m.close(); }), [{ label: 'Close' }]);
 }
 async function deleteForever(nb, quiet) {
-  await DB.delMany('pages', nb.pageIds); await DB.del('notebooks', nb.id);
+  await DB.delMany('pages', nb.pageIds);
+  try { await DB.delMany('audio', (await DB.audioOf(nb.id)).map(a => a.id)); } catch {}
+  await DB.del('notebooks', nb.id);
   if (!quiet) { Library.list = Library.list.filter(n => n.id !== nb.id); Library.render(); toast('Deleted'); }
 }
 async function duplicateNotebook(nb) {
   const pages = await DB.pagesOf(nb.id), byId = new Map(pages.map(p => [p.id, p]));
   const id = uid(), now = Date.now(), copies = [];
   for (const pid of nb.pageIds) { const p = byId.get(pid); if (p) copies.push({ ...p, id: uid(), nb: id }); }
-  const copy = { ...nb, id, title: nb.title + ' (copy)', created: now, updated: now, pageIds: copies.map(p => p.id), fav: false };
+  const copy = { ...nb, id, title: nb.title + ' (copy)', created: now, updated: now, pageIds: copies.map(p => p.id), fav: false, recs: 0 };
   await DB.putMany('pages', copies); await DB.put('notebooks', copy);
   Library.load(); toast('Duplicated');
 }
@@ -431,11 +669,8 @@ async function route() {
 document.addEventListener('DOMContentLoaded', () => {
   $('#q').addEventListener('input', e => { Library.q = e.target.value.trim(); Library.render(); });
   $('#sort').addEventListener('change', () => Library.render());
-  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
-    document.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); c.classList.add('on');
-    Library.filter = c.dataset.filter; Library.render();
-  }));
   $('#btn-settings').onclick = settingsDialog;
+  $('#btn-settings2').onclick = settingsDialog;
   $('#btn-import').onclick = e => menu(e.currentTarget, [
     { icon: 'pdf', label: 'PDF to annotate', on: () => $('#f-pdf').click() },
     { icon: 'restore', label: 'Restore a backup (.inkwell)', on: () => $('#f-backup').click() },
@@ -444,6 +679,12 @@ document.addEventListener('DOMContentLoaded', () => {
   ]);
   $('#f-pdf').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importPDF(f); };
   $('#f-backup').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) restoreBackup(f); };
+  $('#focus-pill').onclick = e => menu(e.currentTarget, [
+    { emoji: '➕', label: 'Add 5 minutes', on: () => { settings.timer.end += 5 * 60000; saveSettings(); } },
+    { emoji: '✅', label: 'Finish now', on: () => Focus.stop(true) },
+    { emoji: '✖️', label: 'Cancel session', on: () => Focus.stop(false) },
+  ]);
+  if (settings.timer) Focus.run();
   window.addEventListener('hashchange', route);
   route();
   persistStorage();
