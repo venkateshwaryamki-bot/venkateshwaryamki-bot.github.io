@@ -1,0 +1,18 @@
+{
+  "name": "Inkwell — Handwritten Notes",
+  "short_name": "Inkwell",
+  "description": "A fast, offline handwriting notebook for tablets and styluses.",
+  "id": "/inkwell/",
+  "start_url": "/inkwell/?source=pwa",
+  "scope": "/inkwell/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F4F3EF",
+  "theme_color": "#F4F3EF",
+  "categories": ["productivity", "education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Inkwell — Handwritten Notes</title>
+  <meta name="description" content="Inkwell — a fast, offline handwriting notebook for tablets and styluses." />
+  <meta name="theme-color" content="#F4F3EF" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <!-- ============ LIBRARY ============ -->
+  <section id="library" class="view">
+    <header class="lib-top">
+      <div class="brand">
+        <svg viewBox="0 0 32 32" class="logo" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="var(--accent)"/><path d="M10 22c3-1 5.5-4 8-8.5l2.2-4a1.6 1.6 0 0 1 2.8 1.6l-2.2 4C18.3 19.6 15 22.3 10 22Z" fill="#fff"/><path d="M9 24.5h14" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".6"/></svg>
+        <span>Inkwell</span>
+      </div>
+      <label class="search">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" type="search" placeholder="Search notebooks and typed text" autocomplete="off" />
+      </label>
+      <div class="top-actions">
+        <button class="btn ghost" id="btn-import" title="Import"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="hide-sm">Import</span></button>
+        <button class="icon-btn" id="btn-settings" title="Settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+      </div>
+    </header>
+    <div class="lib-bar">
+      <div class="chips" role="tablist">
+        <button class="chip on" data-filter="all">All notes</button>
+        <button class="chip" data-filter="fav">Favourites</button>
+        <button class="chip" data-filter="trash">Trash</button>
+      </div>
+      <select id="sort" class="select" aria-label="Sort">
+        <option value="updated">Last edited</option>
+        <option value="created">Date created</option>
+        <option value="title">Title A–Z</option>
+      </select>
+    </div>
+    <div id="banner" class="banner" hidden></div>
+    <main id="grid" class="grid"></main>
+  </section>
+
+  <!-- ============ EDITOR ============ -->
+  <section id="editor" class="view" hidden>
+    <header class="ed-top">
+      <button class="icon-btn" id="ed-back" title="Back to library"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+      <input id="ed-title" class="ed-title" spellcheck="false" aria-label="Notebook title" />
+      <span id="save-state" class="save-state" aria-live="polite"></span>
+      <div class="spacer"></div>
+      <button class="icon-btn" id="ed-undo" title="Undo (2-finger tap)"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <button class="icon-btn" id="ed-redo" title="Redo (3-finger tap)"><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+      <span class="sep"></span>
+      <button class="icon-btn" id="ed-finger" title="Finger drawing"><svg class="i" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button>
+      <button class="icon-btn" id="ed-addpage" title="Add page"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg></button>
+      <button class="icon-btn" id="ed-pages" title="Pages"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/></svg></button>
+      <button class="icon-btn" id="ed-export" title="Export & share"><svg class="i" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M20 15v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4"/></svg></button>
+      <button class="icon-btn" id="ed-more" title="More"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>
+    </header>
+
+    <div id="stage">
+      <canvas id="c-base"></canvas>
+      <canvas id="c-live"></canvas>
+      <textarea id="textedit" spellcheck="true" hidden></textarea>
+      <div id="selmenu" class="selmenu" hidden></div>
+
+      <div id="dock" class="dock" role="toolbar" aria-label="Tools">
+        <div class="tools">
+          <button class="tool" data-tool="pen" title="Pen (P)"><svg viewBox="0 0 24 24" class="i"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg></button>
+          <button class="tool" data-tool="hl" title="Highlighter (H)"><svg viewBox="0 0 24 24" class="i"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg></button>
+          <button class="tool" data-tool="eraser" title="Eraser (E) — S Pen button also erases"><svg viewBox="0 0 24 24" class="i"><path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l9.6-9.6a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
+          <button class="tool" data-tool="lasso" title="Lasso select (L)"><svg viewBox="0 0 24 24" class="i"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1"/><circle cx="5" cy="16" r="2"/></svg></button>
+          <button class="tool" data-tool="text" title="Text (T)"><svg viewBox="0 0 24 24" class="i"><path d="M4 7V5h16v2"/><path d="M9 19h6"/><path d="M12 5v14"/></svg></button>
+          <button class="tool" data-action="image" title="Insert image"><svg viewBox="0 0 24 24" class="i"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg></button>
+        </div>
+        <span class="dsep"></span>
+        <div class="swatches" id="swatches"></div>
+        <span class="dsep"></span>
+        <div class="sizes" id="sizes"></div>
+      </div>
+
+      <div class="hud">
+        <button id="pageind" class="pill">1 / 1</button>
+        <button id="zoomind" class="pill" title="Reset zoom">100%</button>
+      </div>
+    </div>
+
+    <aside id="pages-panel" class="drawer" hidden>
+      <div class="drawer-head">
+        <strong>Pages</strong>
+        <div class="spacer"></div>
+        <button class="btn small" id="pp-add">+ Page</button>
+        <button class="icon-btn" id="pp-close" title="Close"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div id="pp-list" class="pp-list"></div>
+    </aside>
+  </section>
+
+  <div id="layer"></div>
+  <div id="toast" role="status"></div>
+  <input type="file" id="f-pdf" accept="application/pdf,.pdf" hidden />
+  <input type="file" id="f-backup" accept=".inkwell,application/json,.json" hidden />
+  <input type="file" id="f-image" accept="image/*" hidden />
+
+  <script src="ink.js"></script>
+  <script src="app.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>
