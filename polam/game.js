@@ -1736,6 +1736,7 @@ function start() {
 }
 
 // boot
+if (location.protocol === 'file:') $('#apkLink').remove(); // running inside the Android app
 resize(); initClouds(); railIcons();
 const saved = load();
 S = saved || newState();
@@ -1745,8 +1746,12 @@ if (saved) { $('#playBtn').textContent = 'Continue'; } else $('#newBtn').classLi
 $('#playBtn').addEventListener('click', start);
 $('#newBtn').addEventListener('click', () => { if (confirm('Start a brand new farm? Your current progress will be erased.')) { localStorage.removeItem(SAVE_KEY); S = newState(); start(); } });
 window.addEventListener('resize', () => { resize(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+function pauseGame() { save(); if (AU.ctx && AU.ctx.state === 'running') AU.ctx.suspend(); }
+function resumeGame() { if (AU.ctx && started) AU.ctx.resume(); last = performance.now(); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); else resumeGame(); });
 window.addEventListener('pagehide', save);
 requestAnimationFrame(frame);
-window.Polam = { get S() { return S; }, cam, iso, plotXY, tick };
+// Android back button: close the top-most panel, else let the app exit
+function back() { if (!$('#sheet').classList.contains('hidden')) { closeSheet(); return true; } if (!$('#seedTray').classList.contains('hidden')) { closeTray(); return true; } return false; }
+window.Polam = { get S() { return S; }, cam, iso, plotXY, tick, save, pause: pauseGame, resume: resumeGame, back };
 })();

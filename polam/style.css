@@ -1,3 +1,11 @@
+@font-face{font-family:'Baloo Tammudu 2';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/baloo-tammudu-2-telugu-400-normal.woff2) format('woff2');unicode-range:U+0951-0952, U+0964-0965, U+0C00-0C7F, U+1CDA, U+1CF2, U+200C-200D, U+25CC}
+@font-face{font-family:'Baloo Tammudu 2';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/baloo-tammudu-2-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+20B9,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Baloo Tammudu 2';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/baloo-tammudu-2-telugu-600-normal.woff2) format('woff2');unicode-range:U+0951-0952, U+0964-0965, U+0C00-0C7F, U+1CDA, U+1CF2, U+200C-200D, U+25CC}
+@font-face{font-family:'Baloo Tammudu 2';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/baloo-tammudu-2-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+20B9,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Baloo Tammudu 2';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/baloo-tammudu-2-telugu-700-normal.woff2) format('woff2');unicode-range:U+0951-0952, U+0964-0965, U+0C00-0C7F, U+1CDA, U+1CF2, U+200C-200D, U+25CC}
+@font-face{font-family:'Baloo Tammudu 2';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/baloo-tammudu-2-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+20B9,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Baloo Tammudu 2';font-style:normal;font-weight:800;font-display:swap;src:url(fonts/baloo-tammudu-2-telugu-800-normal.woff2) format('woff2');unicode-range:U+0951-0952, U+0964-0965, U+0C00-0C7F, U+1CDA, U+1CF2, U+200C-200D, U+25CC}
+@font-face{font-family:'Baloo Tammudu 2';font-style:normal;font-weight:800;font-display:swap;src:url(fonts/baloo-tammudu-2-latin-800-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+20B9,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{
   --cream:#fff7e6; --cream2:#f7e8c8; --ink:#3a2313; --ink2:#80603f;
   --turmeric:#f2b41e; --chilli:#d9412b; --leaf:#3e8e3a; --indigo:#26337a; --sky:#1b2a55;
@@ -242,3 +250,6 @@ input.name{font:inherit;font-weight:700;font-size:16px;border:2px solid #e8d4a8;
   .coach .n{width:22px;height:22px;font-size:13px}
   .tray:not(.hidden) ~ .coach, .hud:has(.tray:not(.hidden)) .coach{display:none}
 }
+
+.apk{margin-top:16px;color:#fff;font-weight:700;font-size:14px;text-decoration:none;padding:6px 14px;border-radius:999px;background:rgba(0,0,0,.25);border:1.5px solid rgba(255,255,255,.4)}
+.apk:hover{background:rgba(0,0,0,.4)}
