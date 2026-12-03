@@ -62,13 +62,14 @@
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
   }
+  const buzz = (ms) => { if (!muted && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} };
   const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
   const sfx = {
     flip: () => tone(330, 0.06, 'triangle', 0.08, 120),
     mote: (n) => tone(440 * Math.pow(2, PENTA[Math.min(n, PENTA.length - 1)] / 12), 0.18, 'sine', 0.18),
     shield: () => { tone(520, 0.15, 'square', 0.06, 400); setTimeout(() => tone(780, 0.2, 'square', 0.05, 300), 90); },
-    block: () => tone(200, 0.25, 'sawtooth', 0.12, -120),
-    die: () => { tone(220, 0.5, 'sawtooth', 0.16, -180); tone(110, 0.6, 'square', 0.08, -60); },
+    block: () => { tone(200, 0.25, 'sawtooth', 0.12, -120); buzz(60); },
+    die: () => { buzz([0, 90, 50, 140]); tone(220, 0.5, 'sawtooth', 0.16, -180); tone(110, 0.6, 'square', 0.08, -60); },
   };
   muteBtn.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
