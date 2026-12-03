@@ -253,3 +253,61 @@ input.name{font:inherit;font-weight:700;font-size:16px;border:2px solid #e8d4a8;
 
 .apk{margin-top:16px;color:#fff;font-weight:700;font-size:14px;text-decoration:none;padding:6px 14px;border-radius:999px;background:rgba(0,0,0,.25);border:1.5px solid rgba(255,255,255,.4)}
 .apk:hover{background:rgba(0,0,0,.4)}
+
+/* ---------- village builder (v2) ---------- */
+.btn.gold{background:linear-gradient(180deg,#ffd35a,#f2a51e);border-bottom-color:#b06e08;color:#4a2a05}
+.pill.worker{font-size:14px;cursor:pointer}
+.pill.worker canvas{width:26px;height:26px}
+.pill.worker.full{background:linear-gradient(180deg,#8a5a1a,#5a3a10)}
+
+.selbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(12px + var(--sab));display:flex;flex-direction:column;align-items:center;gap:8px;
+  max-width:96vw;animation:rise .2s ease-out}
+@keyframes rise{from{opacity:0;transform:translate(-50%,12px)}}
+.selhead{background:rgba(27,42,85,.92);color:#fff;border-radius:14px;padding:5px 16px;text-align:center;box-shadow:0 8px 20px rgba(0,0,0,.3);border:2px solid rgba(255,255,255,.18)}
+.selhead b{display:block;font-size:16px;line-height:1.2}
+.selhead span{font-size:12.5px;opacity:.85;font-weight:600}
+.selbtns{display:flex;gap:8px;padding:8px;border-radius:24px;overflow-x:auto;max-width:96vw;
+  background:linear-gradient(180deg,rgba(58,35,19,.78),rgba(35,20,8,.85));border:2px solid rgba(255,230,170,.3);box-shadow:0 14px 30px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+.sb{flex:none;min-width:72px;height:68px;padding:4px 10px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  background:linear-gradient(180deg,#fffaf0,#f3dfb6);border:2px solid #fff;border-bottom:4px solid #cfa96a;color:var(--ink);font:inherit;font-weight:800;font-size:12px;cursor:pointer}
+.sb svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.sb.green{background:linear-gradient(180deg,#7fd065,#3f9a35);border-bottom-color:#2a6a22;color:#fff}
+.sb.gold{background:linear-gradient(180deg,#ffd35a,#f2a51e);border-bottom-color:#b06e08;color:#4a2a05}
+.sb.red{background:linear-gradient(180deg,#ff8a6e,#d9412b);border-bottom-color:#8f2414;color:#fff}
+.sb:disabled{opacity:.55;filter:grayscale(.4)}
+.sb:active{transform:translateY(2px);border-bottom-width:2px}
+
+.placebar{position:absolute;transform:translate(-50%,0);display:flex;align-items:center;gap:10px;padding:6px;border-radius:999px;
+  background:rgba(27,42,85,.92);border:2px solid rgba(255,255,255,.25);box-shadow:0 10px 24px rgba(0,0,0,.35);color:#fff;font-weight:800;font-size:13px;white-space:nowrap}
+.placebar span{padding:0 4px;max-width:44vw;overflow:hidden;text-overflow:ellipsis}
+.pb{width:48px;height:48px;border-radius:50%;border:3px solid #fff;font-size:24px;font-weight:900;color:#fff;display:grid;place-items:center;cursor:pointer}
+.pb.ok{background:linear-gradient(180deg,#7fd065,#3f9a35)}
+.pb.no{background:linear-gradient(180deg,#ff8a6e,#d9412b)}
+.pb:disabled{opacity:.45;filter:grayscale(.6)}
+
+.shopitem{align-items:flex-start}
+.thumb{width:96px;height:88px;flex:none;object-fit:contain;border-radius:14px;background:radial-gradient(ellipse at 50% 75%,#bfe08a,#8fbf5a 60%,#79a84a);border:2px solid #fff;box-shadow:inset 0 -6px 10px rgba(0,0,0,.08)}
+.thumb.big{width:132px;height:121px}
+.item.locked .thumb{filter:grayscale(.7) brightness(.9)}
+.infohead{display:flex;gap:14px;align-items:center;margin-bottom:6px}
+.infohead .desc{margin:4px 0 8px}
+.lvbar{display:flex;gap:4px}
+.lvbar i{width:22px;height:8px;border-radius:4px;background:#e8d4a8}
+.lvbar i.on{background:linear-gradient(90deg,#f2b41e,#d9412b)}
+.stat.up{background:#e9f7e2}
+.uprow{margin-top:14px;display:flex;justify-content:center}
+.btn.big2{font-size:17px;padding:12px 22px}
+.unlocks img{width:64px;height:58px;object-fit:contain}
+
+@media (max-width:640px){
+  .sb{min-width:62px;height:60px;font-size:11px;padding:4px 8px}
+  .sb svg{width:20px;height:20px}
+  .selhead b{font-size:14px}
+  .infohead{flex-direction:column;text-align:center}
+  .lvbar{justify-content:center}
+  .thumb{width:84px;height:77px}
+  .pill.worker canvas{width:22px;height:22px}
+}
+.toasts{top:calc(190px + var(--sat))}
+@media (max-width:640px){.toasts{top:calc(200px + var(--sat))}}
+.infohead p.desc{line-height:1.35;font-size:13px}

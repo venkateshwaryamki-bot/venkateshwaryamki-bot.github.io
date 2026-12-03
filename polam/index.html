@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
-  <title>Polam — A Telangana Farm Story</title>
-  <meta name="description" content="Polam (పొలం) — a cozy farming sim set in the villages of Telangana. Grow paddy, cotton and red chilli through Vanakalam and Yasangi, raise buffalo and Deccani sheep, weave Pochampally sarees and celebrate Bathukamma." />
+  <title>Polam — A Telangana Village Builder</title>
+  <meta name="description" content="Polam (పొలం) — build your own Telangana village. Place and upgrade buildings, drive the tractor, clear the land, grow paddy and red chilli, raise buffalo, weave Pochampally sarees and celebrate Bathukamma." />
   <meta name="theme-color" content="#1b2a55" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -26,7 +26,7 @@
           <span id="lvl">1</span>
         </div>
         <div class="pmeta">
-          <div class="farmname" id="farmName">Polam Farm</div>
+          <div class="farmname" id="farmName">Polam Village</div>
           <div class="xptext" id="xpText">0 / 28 XP</div>
         </div>
       </div>
@@ -39,6 +39,7 @@
       <div class="wallet">
         <div class="pill coin"><span class="coin-ic"></span><b id="coins">0</b></div>
         <div class="pill store" id="storePill"><span class="box-ic"></span><b id="storeText">0/60</b></div>
+        <div class="pill worker" id="workerPill" title="Workers"><canvas id="workerIcon"></canvas><b id="workerText">1/1</b></div>
       </div>
     </div>
 
@@ -57,12 +58,22 @@
 
     <div class="dock" id="dock">
       <button class="tool active" data-tool="smart"><canvas data-icon="t_sickle"></canvas><em>Farm</em></button>
-      <button class="tool" data-tool="plough"><canvas data-icon="t_plough"></canvas><em>Plough</em></button>
       <button class="tool seedtool" data-tool="seed"><canvas data-icon="paddy" id="seedToolIcon"></canvas><em id="seedToolName">Paddy</em></button>
       <button class="tool" data-tool="water"><canvas data-icon="t_water"></canvas><em>Water</em></button>
       <button class="tool" data-tool="compost"><canvas data-icon="t_compost"></canvas><em>Compost</em><i class="count" id="compostCount">0</i></button>
+      <button class="tool" data-tool="tractor" id="tractorTool"><canvas data-icon="t_tractor"></canvas><em>Tractor</em></button>
     </div>
     <div id="toolHint" class="toolhint"></div>
+
+    <div id="selbar" class="selbar hidden">
+      <div class="selhead"><b id="selTitle"></b><span id="selSub"></span></div>
+      <div class="selbtns" id="selBtns"></div>
+    </div>
+    <div id="placebar" class="placebar hidden">
+      <button class="pb no" id="placeNo" aria-label="Cancel">✕</button>
+      <span id="placeLabel"></span>
+      <button class="pb ok" id="placeOk" aria-label="Place">✓</button>
+    </div>
   </div>
 
   <!-- ===== Modal sheet ===== -->
@@ -80,13 +91,13 @@
   <!-- ===== Title ===== -->
   <div id="title" class="title">
     <div class="title-inner">
-      <div class="kicker">A Telangana Farm Story</div>
+      <div class="kicker">A Telangana Village Builder</div>
       <h1 class="logo"><span class="en">Polam</span><span class="te">పొలం</span></h1>
       <div class="ikat wide"></div>
-      <p class="tag">Sow paddy in Vanakalam, pick cotton under the Deccan sun, dry red chillies for the bazaar and dance through Bathukamma.</p>
+      <p class="tag">Build your village from a mud hut to a grand Kakatiya-gated estate. Raise sheds and mills, send out the tractor, clear the wild land and celebrate Bathukamma.</p>
       <div class="tbtns">
         <button class="btn big primary" id="playBtn">Play</button>
-        <button class="btn ghost" id="newBtn">New farm</button>
+        <button class="btn ghost" id="newBtn">New village</button>
       </div>
       <a class="apk" id="apkLink" href="Polam.apk" download>⬇ Download for Android (APK)</a>
       <div class="foot">Progress is saved on this device · Works offline once loaded</div>
@@ -94,6 +105,7 @@
   </div>
 
   <div id="toasts" class="toasts"></div>
+  <script src="art.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

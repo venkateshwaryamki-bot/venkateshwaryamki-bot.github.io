@@ -1,7 +1,7 @@
 {
-  "name": "Polam — A Telangana Farm Story",
+  "name": "Polam — A Telangana Village Builder",
   "short_name": "Polam",
-  "description": "A cozy farming sim set in the villages of Telangana.",
+  "description": "Build and grow your own Telangana village.",
   "id": "/polam/",
   "start_url": "/polam/?source=pwa",
   "scope": "/polam/",

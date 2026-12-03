@@ -15,7 +15,7 @@ B=build
 rm -rf "$B" && mkdir -p "$B/gen" "$B/classes" "$B/assets/www"
 
 # 1. Web game → assets (manifest/icon are only needed for the web version)
-cp -r ../index.html ../style.css ../game.js ../fonts "$B/assets/www/"
+cp -r ../index.html ../style.css ../art.js ../game.js ../fonts "$B/assets/www/"
 
 # 2. Resources → R.java
 aapt package -f -m -J "$B/gen" -M AndroidManifest.xml -S res -I "$ANDROID_JAR"
