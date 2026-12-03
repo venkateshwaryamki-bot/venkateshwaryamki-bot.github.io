@@ -99,7 +99,7 @@ window.Editor = (() => {
     $('#pl-close').onclick = closePlayer;
     $('#pl-seek').oninput = e => { if (player) player.audio.currentTime = e.target.value / 1000 * player.dur; };
     $('#pl-speed').onclick = e => { if (!player) return; const r = { 1: 1.5, 1.5: 2, 2: 0.75, 0.75: 1 }[player.audio.playbackRate] || 1; player.audio.playbackRate = r; e.currentTarget.textContent = r + '×'; };
-    $('#zen-exit').onclick = () => setZen(false);
+    initUI();
     initScrub();
     $('.tool[data-action="image"]').onclick = () => $('#f-image').click();
     $('#f-image').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) insertImage(f); };
@@ -173,6 +173,7 @@ window.Editor = (() => {
     if (!nb.pdf && pages[0].bg) { nb.pdf = true; metaDirty = true; }
     const vw = (() => { try { return JSON.parse(localStorage.getItem('inkwell.view.' + nb.id)) || {}; } catch { return {}; } })();
     setReading(!!vw.reading, true); paged = !!vw.paged; applyNight();
+    applyUI(); if (ui.full) try { window.InkwellAndroid?.setImmersive(true); } catch {}
     closeFind();
     const cp = currentPageIndex();
     if (cp > 0) setTimeout(() => toast(`Resumed on page ${cp + 1} of ${pages.length}`), 300);
@@ -184,7 +185,9 @@ window.Editor = (() => {
     if (!open) return;
     commitText();
     if (rec) await stopRecord();
-    closePlayer(); setZen(false);
+    closePlayer();
+    if (ui.full) try { window.InkwellAndroid?.setImmersive(false); if (document.fullscreenElement) document.exitFullscreen?.(); } catch {}
+    $('#editor').classList.remove('fs');
     try { localStorage.setItem('inkwell.pos.' + nb.id, JSON.stringify(cam)); localStorage.setItem('inkwell.view.' + nb.id, JSON.stringify({ reading, paged })); } catch {}
     closeFind();
     await flush(true);
@@ -236,6 +239,7 @@ window.Editor = (() => {
     if (first || !oldW) { fitS = newFit; cam.s = fitS; cam.x = 0; cam.y = -TOP_PAD / cam.s; }
     else { const ratio = cam.s / fitS; fitS = newFit; cam.s = fitS * ratio; }
     clampCam(); requestRender();
+    if (open) placeFloating();
   }
   function clampCam() {
     const vw = W / cam.s, vh = H / cam.s, side = SIDE_PAD / cam.s;
@@ -370,6 +374,7 @@ window.Editor = (() => {
       th.style.top = (clamp((cam.y - top) / span, 0, 1) * (trackH - thH)) + 'px';
       $('#scrub-label').textContent = `Page ${currentPageIndex() + 1} of ${pages.length}`;
       if (lastCamY !== null && Math.abs(lastCamY - cam.y) > 0.5) {
+        if (ui.full) flashHud();
         sc.classList.add('show'); clearTimeout(scrubHide); scrubHide = setTimeout(() => sc.classList.remove('show'), 900);
       }
     }
@@ -803,14 +808,133 @@ window.Editor = (() => {
     toast(p.bm ? `🔖 Page ${currentPageIndex() + 1} bookmarked` : 'Bookmark removed');
   }
   /* ---- zen mode ---- */
-  function setZen(on) {
-    const ed = $('#editor'); if (ed.classList.contains('zen') === on) return;
-    ed.classList.toggle('zen', on); $('#zen-exit').hidden = !on;
+  function setZen(on) { setFull(on); }
+
+  /* ---- full screen + collapsible toolbars (full toolbar → mini toolbar → bubble) ---- */
+  const ui = Object.assign({ full: false, min: false, bubble: false, pos: null, bpos: null, vert: false },
+    (() => { try { return JSON.parse(localStorage.getItem('inkwell.ui')) || {}; } catch { return {}; } })());
+  const saveUI = () => { try { localStorage.setItem('inkwell.ui', JSON.stringify(ui)); } catch {} };
+  const MINI_TOOLS = ['pen', 'hl', 'eraser', 'lasso', 'text'];
+  function initUI() {
+    const dock = $('#dock');
+    const minBtn = h('button', { class: 'tool dock-min', title: 'Minimise toolbar (M)', html: '<svg class="i" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg>' });
+    minBtn.onclick = () => setMin(true);
+    dock.append(h('span', { class: 'dsep' }), minBtn);
+    $('#ed-full').onclick = () => setFull(!ui.full);
+    bindTap($('#mb-undo'), undo); bindTap($('#mb-redo'), redo);
+    bindTap($('#mb-expand'), () => setMin(false));
+    bindTap($('#mb-full'), () => setFull(!ui.full));
+    bindTap($('#mb-hide'), () => setBubble(true));
+    draggable($('#minibar'), '.mb-grip', null, (x, y) => { ui.pos = { x, y }; ui.vert = x < 70 || x + $('#minibar').offsetWidth > W - 70; applyUI(); saveUI(); });
+    draggable($('#mbubble'), null, () => setBubble(false), (x, y) => { ui.bpos = { x, y }; saveUI(); });
+  }
+  /* Floating controls activate on finger lift. Browsers can swallow the first
+     "click" after a drag gesture, which made the mini toolbar feel unresponsive. */
+  let lastFloatTap = 0; // shared: a re-rendered button must not fire again from the late click
+  function bindTap(el, fn) {
+    let d = null;
+    el.addEventListener('pointerdown', e => { d = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+    el.addEventListener('pointerup', e => {
+      if (!d || d.id !== e.pointerId) return;
+      const ok = Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12; d = null;
+      if (ok && !el.disabled) { lastFloatTap = performance.now(); fn(e); }
+    });
+    el.addEventListener('pointercancel', () => { d = null; });
+    el.addEventListener('click', e => { if (performance.now() - lastFloatTap < 700) return; if (!el.disabled) fn(e); });
+  }
+  function draggable(el, handle, onTap, onDrop) {
+    let st = null;
+    el.addEventListener('pointerdown', e => {
+      if (handle && !e.target.closest(handle)) return;
+      e.stopPropagation();
+      try { el.setPointerCapture(e.pointerId); } catch {}
+      st = { x: e.clientX, y: e.clientY, l: el.offsetLeft, t: el.offsetTop, moved: false };
+    });
+    el.addEventListener('pointermove', e => {
+      if (!st) return;
+      const dx = e.clientX - st.x, dy = e.clientY - st.y;
+      if (Math.hypot(dx, dy) > 6) st.moved = true;
+      if (!st.moved) return;
+      el.style.left = clamp(st.l + dx, 4, W - el.offsetWidth - 4) + 'px';
+      el.style.top = clamp(st.t + dy, 4, H - el.offsetHeight - 4) + 'px';
+    });
+    const end = () => {
+      if (!st) return;
+      const s0 = st; st = null;
+      if (!s0.moved) { onTap && onTap(); return; }
+      onDrop && onDrop(el.offsetLeft, el.offsetTop);
+    };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  }
+  function setFull(on) {
+    ui.full = on;
+    if (on) { ui.min = true; } // full screen starts with the compact toolbar
+    saveUI(); applyUI();
     try {
       if (window.InkwellAndroid) window.InkwellAndroid.setImmersive(on);
       else if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen?.();
     } catch {}
-    if (on) toast('Zen mode — just you and the page 🧘');
+    toast(on ? 'Full screen — tap ⤢ on the mini toolbar to exit' : 'Exited full screen', 1800);
+  }
+  function setMin(on) { ui.min = on; if (!on) ui.bubble = false; saveUI(); applyUI(); }
+  function setBubble(on) { ui.bubble = on; saveUI(); applyUI(); }
+  function applyUI() {
+    if (!open) return;
+    const ed = $('#editor');
+    ed.classList.toggle('fs', !!ui.full);
+    ed.classList.toggle('dock-min', !!ui.min);
+    const showTools = !reading;
+    $('#minibar').hidden = !(showTools && ui.min && !ui.bubble);
+    $('#mbubble').hidden = !(showTools && ui.min && ui.bubble);
+    $('#ed-full').classList.toggle('on', !!ui.full);
+    const fullIcon = ui.full
+      ? '<path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>'
+      : '<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>';
+    $('#mb-full').innerHTML = `<svg class="i" viewBox="0 0 24 24">${fullIcon}</svg>`;
+    $('#mb-full').title = ui.full ? 'Exit full screen' : 'Full screen';
+    $('#minibar').classList.toggle('vertical', !!ui.vert);
+    renderMini();
+    requestAnimationFrame(placeFloating);
+    if (ui.full) flashHud();
+  }
+  function placeFloating() {
+    const mb = $('#minibar'), bb = $('#mbubble');
+    if (!mb.hidden) {
+      const p = ui.pos || { x: (W - mb.offsetWidth) / 2, y: 10 };
+      mb.style.left = clamp(p.x, 4, Math.max(4, W - mb.offsetWidth - 4)) + 'px';
+      mb.style.top = clamp(p.y, 4, Math.max(4, H - mb.offsetHeight - 4)) + 'px';
+    }
+    if (!bb.hidden) {
+      const p = ui.bpos || { x: W - 70, y: H * 0.35 };
+      bb.style.left = clamp(p.x, 4, W - 56) + 'px'; bb.style.top = clamp(p.y, 4, H - 56) + 'px';
+    }
+  }
+  function toolIcon(t) { const b = $(`.tool[data-tool="${t}"] svg`); return b ? b.outerHTML : ''; }
+  function toolColor(t) { return t === 'pen' ? (prefs.pen.st === 'r' ? '#a855f7' : prefs.pen.c) : t === 'hl' ? prefs.hl.c : t === 'text' ? prefs.text.c : t === 'tape' ? prefs.tape.c : t === 'laser' ? '#ff3b5c' : 'var(--accent)'; }
+  function renderMini() {
+    const box = $('#mb-tools'); if (!box) return;
+    box.innerHTML = '';
+    MINI_TOOLS.forEach(t => {
+      const b = h('button', { class: 'mb-btn' + (tool === t ? ' on' : ''), title: $(`.tool[data-tool="${t}"]`)?.title || t, html: toolIcon(t) });
+      b.style.setProperty('--tc', toolColor(t));
+      bindTap(b, () => { if (tool === t && ['pen', 'hl', 'eraser', 'text'].includes(t)) toolOptions(b); else setTool(t); });
+      box.append(b);
+    });
+    if (['pen', 'hl', 'text', 'tape'].includes(tool)) {
+      const c = h('button', { class: 'mb-btn', title: 'Colour', html: '<span class="cdot"></span>' });
+      c.firstChild.style.setProperty('--c', toolColor(tool));
+      bindTap(c, () => colorPicker(c, -1));
+      box.append(c);
+    }
+    const bb = $('#mbubble');
+    bb.innerHTML = toolIcon(tool) || toolIcon('pen');
+    bb.style.setProperty('--tc', toolColor(tool));
+    $('#mb-undo').disabled = !undoStack.length; $('#mb-redo').disabled = !redoStack.length;
+  }
+  let hudT = null;
+  function flashHud() {
+    const hud = document.querySelector('#stage .hud'); if (!hud) return;
+    hud.classList.add('show'); clearTimeout(hudT); hudT = setTimeout(() => hud.classList.remove('show'), 1800);
   }
   /* ---- audio recording synced with ink ---- */
   async function toggleRecord() {
@@ -1114,6 +1238,7 @@ window.Editor = (() => {
     reading = on;
     $('#editor').classList.toggle('reading', on);
     $('#read-pill').hidden = !on;
+    applyUI();
     if (on) { commitTextIfAny(); sel = null; clearLive(); }
     if (!quiet) toast(on ? '📖 Read mode — swipe or tap the page edges to turn pages' : '✍️ Write mode');
     requestRender();
@@ -1225,7 +1350,7 @@ window.Editor = (() => {
     const e = redoStack.pop(); if (!e) return;
     e.page.items = e.after; undoStack.push(e); markDirty(e.page); sel = null; updateUndo(); requestRender();
   }
-  function updateUndo() { $('#ed-undo').disabled = !undoStack.length; $('#ed-redo').disabled = !redoStack.length; }
+  function updateUndo() { $('#ed-undo').disabled = !undoStack.length; $('#ed-redo').disabled = !redoStack.length; const u = $('#mb-undo'); if (u) { u.disabled = !undoStack.length; $('#mb-redo').disabled = !redoStack.length; } }
 
   /* ================= toolbar ================= */
   function setTool(t) {
@@ -1269,7 +1394,7 @@ window.Editor = (() => {
     });
   }
   function renderDock() {
-    renderFavs();
+    renderFavs(); renderMini();
     const sw = $('#swatches'), sz = $('#sizes');
     sw.innerHTML = ''; sz.innerHTML = '';
     const colorTool = tool === 'pen' || tool === 'hl' || tool === 'text' || tool === 'tape';
@@ -1597,7 +1722,9 @@ window.Editor = (() => {
     if (mod) return;
     if (e.code === 'Space') { spaceDown = true; e.preventDefault(); return; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { deleteSel(); return; }
-    if (e.key === 'Escape') { if ($('#editor').classList.contains('zen')) setZen(false); sel = null; requestRender(); return; }
+    if (e.key === 'Escape') { if (ui.full) setFull(false); sel = null; requestRender(); return; }
+    if (e.key.toLowerCase() === 'f') { setFull(!ui.full); return; }
+    if (e.key.toLowerCase() === 'm') { setMin(!ui.min); return; }
     const map = { p: 'pen', h: 'hl', e: 'eraser', l: 'lasso', t: 'text', y: 'tape', k: 'laser' };
     if (map[e.key.toLowerCase()]) setTool(map[e.key.toLowerCase()]);
     if (e.key === 'PageDown' || ((reading || paged) && e.key === 'ArrowRight')) goPage(currentPageIndex() + 1);
