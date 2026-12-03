@@ -1,0 +1,14 @@
+{
+  "name": "Polam — A Telangana Farm Story",
+  "short_name": "Polam",
+  "description": "A cozy farming sim set in the villages of Telangana.",
+  "id": "/polam/",
+  "start_url": "/polam/?source=pwa",
+  "scope": "/polam/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0d1838",
+  "theme_color": "#1b2a55",
+  "categories": ["games"],
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

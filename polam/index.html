@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <title>Polam — A Telangana Farm Story</title>
+  <meta name="description" content="Polam (పొలం) — a cozy farming sim set in the villages of Telangana. Grow paddy, cotton and red chilli through Vanakalam and Yasangi, raise buffalo and Deccani sheep, weave Pochampally sarees and celebrate Bathukamma." />
+  <meta name="theme-color" content="#1b2a55" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+Tammudu+2:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="game" aria-label="Farm view"></canvas>
+
+  <!-- ===== HUD ===== -->
+  <div id="hud" class="hud hidden">
+    <div class="topbar">
+      <div class="profile card" id="profileBtn">
+        <div class="lvl">
+          <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="ring-bg"/><circle cx="22" cy="22" r="19" class="ring" id="xpRing"/></svg>
+          <span id="lvl">1</span>
+        </div>
+        <div class="pmeta">
+          <div class="farmname" id="farmName">Polam Farm</div>
+          <div class="xptext" id="xpText">0 / 28 XP</div>
+        </div>
+      </div>
+
+      <div class="clock card">
+        <div class="season" id="seasonChip"><span id="seasonName">Vanakalam</span><span class="te" id="seasonTe">వానాకాలం</span></div>
+        <div class="clockrow"><span class="wicon" id="wIcon"></span><b id="clockTime">07:00</b><span class="day" id="dayText">Day 1</span></div>
+      </div>
+
+      <div class="wallet">
+        <div class="pill coin"><span class="coin-ic"></span><b id="coins">0</b></div>
+        <div class="pill store" id="storePill"><span class="box-ic"></span><b id="storeText">0/60</b></div>
+      </div>
+    </div>
+
+    <div id="festBanner" class="fest hidden"></div>
+    <div id="coach" class="coach hidden"></div>
+
+    <div class="rail">
+      <button class="rbtn" data-open="orders" title="Orders"><span class="ri ri-orders"></span><em>Orders</em><i class="badge hidden" id="ordersBadge">0</i></button>
+      <button class="rbtn" data-open="market" title="Rythu Bazaar"><span class="ri ri-market"></span><em>Bazaar</em></button>
+      <button class="rbtn" data-open="shop" title="Build & Buy"><span class="ri ri-shop"></span><em>Build</em></button>
+      <button class="rbtn" data-open="godown" title="Godown"><span class="ri ri-godown"></span><em>Godown</em></button>
+      <button class="rbtn" data-open="settings" title="Settings"><span class="ri ri-gear"></span><em>Menu</em></button>
+    </div>
+
+    <div id="seedTray" class="tray hidden"></div>
+
+    <div class="dock" id="dock">
+      <button class="tool active" data-tool="smart"><canvas data-icon="t_sickle"></canvas><em>Farm</em></button>
+      <button class="tool" data-tool="plough"><canvas data-icon="t_plough"></canvas><em>Plough</em></button>
+      <button class="tool seedtool" data-tool="seed"><canvas data-icon="paddy" id="seedToolIcon"></canvas><em id="seedToolName">Paddy</em></button>
+      <button class="tool" data-tool="water"><canvas data-icon="t_water"></canvas><em>Water</em></button>
+      <button class="tool" data-tool="compost"><canvas data-icon="t_compost"></canvas><em>Compost</em><i class="count" id="compostCount">0</i></button>
+    </div>
+    <div id="toolHint" class="toolhint"></div>
+  </div>
+
+  <!-- ===== Modal sheet ===== -->
+  <div id="sheet" class="sheet-wrap hidden">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div><h2 id="sheetTitle"></h2><div class="sub" id="sheetSub"></div></div>
+        <button class="x" id="sheetClose" aria-label="Close">✕</button>
+      </div>
+      <div class="ikat"></div>
+      <div class="sheet-body" id="sheetBody"></div>
+    </div>
+  </div>
+
+  <!-- ===== Title ===== -->
+  <div id="title" class="title">
+    <div class="title-inner">
+      <div class="kicker">A Telangana Farm Story</div>
+      <h1 class="logo"><span class="en">Polam</span><span class="te">పొలం</span></h1>
+      <div class="ikat wide"></div>
+      <p class="tag">Sow paddy in Vanakalam, pick cotton under the Deccan sun, dry red chillies for the bazaar and dance through Bathukamma.</p>
+      <div class="tbtns">
+        <button class="btn big primary" id="playBtn">Play</button>
+        <button class="btn ghost" id="newBtn">New farm</button>
+      </div>
+      <div class="foot">Progress is saved on this device · Works offline once loaded</div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts"></div>
+  <script src="game.js"></script>
+</body>
+</html>
