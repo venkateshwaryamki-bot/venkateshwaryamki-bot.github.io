@@ -92,13 +92,7 @@
       <button class="icon-btn" id="ed-more" title="More"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>
     </header>
 
-    <div id="stage">
-      <canvas id="c-base"></canvas>
-      <canvas id="c-live"></canvas>
-      <textarea id="textedit" spellcheck="true" hidden></textarea>
-      <div id="selmenu" class="selmenu" hidden></div>
-
-      <div id="dock" class="dock" role="toolbar" aria-label="Tools">
+    <div id="dock" class="dock" role="toolbar" aria-label="Tools">
         <div class="tools">
           <button class="tool" data-tool="pen" title="Pen (P)"><svg viewBox="0 0 24 24" class="i"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg></button>
           <button class="tool" data-tool="hl" title="Highlighter (H)"><svg viewBox="0 0 24 24" class="i"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg></button>
@@ -115,6 +109,13 @@
         <span class="dsep"></span>
         <div class="sizes" id="sizes"></div>
       </div>
+
+
+    <div id="stage">
+      <canvas id="c-base"></canvas>
+      <canvas id="c-live"></canvas>
+      <textarea id="textedit" spellcheck="true" hidden></textarea>
+      <div id="selmenu" class="selmenu" hidden></div>
 
       <div class="hud">
         <button id="rec-list" class="pill" hidden></button>

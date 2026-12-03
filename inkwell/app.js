@@ -54,11 +54,12 @@ function toast(msg, ms = 2200) {
 
 /* ---------- settings ---------- */
 const DEFAULT_SETTINGS = {
-  theme: 'system', penOnly: 'auto', sideButton: 'eraser', fingerTaps: true, stab: 0.25,
+  theme: 'system', penOnly: 'auto', sideButton: 'eraser', fingerTaps: true, stab: 0, inkV: 2,
   holdToShape: true, lastBackup: 0, subjects: [], days: [], focusDay: { d: '', m: 0 }, focusTotal: 0,
   timer: null, sounds: true, celebrations: true, view: 'grid', onboarded: false,
 };
 const settings = Object.assign({}, DEFAULT_SETTINGS, (() => { try { return JSON.parse(localStorage.getItem('inkwell.settings')) || {}; } catch { return {}; } })());
+if ((settings.inkV || 1) < 2) { settings.stab = 0; settings.inkV = 2; } // v3.1: accurate ink by default
 function saveSettings() { try { localStorage.setItem('inkwell.settings', JSON.stringify(settings)); } catch {} }
 function applyTheme() {
   const r = document.documentElement;
@@ -397,7 +398,7 @@ function settingsDialog() {
       toggle(settings.holdToShape, v => { settings.holdToShape = v; saveSettings(); })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Finger tap gestures'), h('small', {}, 'Two-finger tap = undo, three-finger tap = redo, one-finger tap on study tape = reveal.')),
       toggle(settings.fingerTaps, v => { settings.fingerTaps = v; saveSettings(); })),
-    h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Ink smoothing'), h('small', {}, 'Higher = smoother lines, lower = more direct.')),
+    h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Ink smoothing'), h('small', {}, 'Off (left) = ink exactly follows your pen. Move right to smooth shaky lines.')),
       h('input', { type: 'range', class: 'range', min: 0, max: 0.6, step: 0.05, value: settings.stab, style: { maxWidth: '160px' }, oninput: e => { settings.stab = +e.target.value; saveSettings(); } })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Theme'), h('small', {}, 'Follow your tablet, or force light or dark.')),
       seg([['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], settings.theme, v => { settings.theme = v; saveSettings(); applyTheme(); })),

@@ -347,7 +347,7 @@ function densify(corners, step) {
   const last = corners[corners.length - 1]; out.push(last[0], last[1], 0.5);
   return out;
 }
-function recognizeShape(P) {
+function recognizeShape(P, minSize = 0) {
   const n = P.length / 3; if (n < 6) return null;
   const pts = []; let len = 0;
   for (let i = 0; i < n; i++) {
@@ -357,10 +357,11 @@ function recognizeShape(P) {
   if (len < 25) return null;
   const s = pts[0], e = pts[n - 1], chord = Math.hypot(e[0] - s[0], e[1] - s[1]);
   // straight line
-  if (chord / len > 0.94) return { kind: 'line', pts: densify([s, e], 6) };
+  if (chord / len > 0.94) return chord >= minSize ? { kind: 'line', pts: densify([s, e], 6) } : null;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const bw = x1 - x0, bh = y1 - y0, diag = Math.hypot(bw, bh);
+  if (diag < minSize) return null; // handwriting-sized strokes are never turned into shapes
   if (chord > diag * 0.3) {
     // open polyline: arrow-ish or angle — snap to straight segments if clearly piecewise
     const c = rdp(pts, diag * 0.06);

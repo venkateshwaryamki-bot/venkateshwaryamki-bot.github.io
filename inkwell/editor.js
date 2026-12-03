@@ -2,7 +2,7 @@
 'use strict';
 
 window.Editor = (() => {
-  const GAP = 28, TOP_PAD = 76, BOTTOM_PAD = 140, SIDE_PAD = 20;
+  const GAP = 10, TOP_PAD = 0, BOTTOM_PAD = 120, SIDE_PAD = 0;
   const PRESET_COLORS = ['#1c1b19', '#4b5563', '#9ca3af', '#ffffff', '#1d4ed8', '#2563eb', '#0ea5e9', '#06b6d4',
     '#047857', '#16a34a', '#84cc16', '#facc15', '#f59e0b', '#ea580c', '#dc2626', '#e11d48',
     '#db2777', '#c026d3', '#7c3aed', '#4f46e5', '#7c2d12', '#a16207', '#fde047', '#86efac'];
@@ -64,7 +64,7 @@ window.Editor = (() => {
     stage.addEventListener('wheel', onWheel, { passive: false });
     stage.addEventListener('pointerleave', () => { if (!act) clearLive(); });
     stage.addEventListener('contextmenu', e => e.preventDefault());
-    ['gesturestart', 'gesturechange', 'touchstart'].forEach(ev => stage.addEventListener(ev, e => { if (e.target !== $('#textedit')) e.preventDefault(); }, { passive: false }));
+    ['gesturestart', 'gesturechange', 'touchstart'].forEach(ev => stage.addEventListener(ev, e => { if (e.target === base) e.preventDefault(); }, { passive: false }));
     document.addEventListener('keydown', onKey);
     document.addEventListener('keyup', e => { if (e.code === 'Space') spaceDown = false; });
     document.addEventListener('visibilitychange', () => { if (document.hidden && open) flush(true); });
@@ -190,11 +190,11 @@ window.Editor = (() => {
     totalH = Math.max(0, y - GAP);
   }
   function resize(first) {
-    const r = stage.getBoundingClientRect();
+    // layout size (ignores CSS transforms/animations) so canvas pixels map 1:1 to the screen
     const oldW = W;
-    W = r.width; H = r.height; dpr = Math.min(window.devicePixelRatio || 1, 3);
+    W = stage.clientWidth; H = stage.clientHeight; dpr = Math.min(window.devicePixelRatio || 1, 3);
     for (const c of [base, live]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
-    const newFit = Math.min(W - SIDE_PAD * 2, 1100) / PAGE_W;
+    const newFit = W / PAGE_W; // page fills the full width
     if (first || !oldW) { fitS = newFit; cam.s = fitS; cam.x = 0; cam.y = -TOP_PAD / cam.s; }
     else { const ratio = cam.s / fitS; fitS = newFit; cam.s = fitS * ratio; }
     clampCam(); requestRender();
@@ -269,7 +269,6 @@ window.Editor = (() => {
       const p = pages[i];
       ctx.setTransform(k, 0, 0, k, -cam.x * k, (L.y - cam.y) * k);
       ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,.16)'; ctx.shadowBlur = 14 * dpr; ctx.shadowOffsetY = 3 * dpr;
       ctx.fillStyle = (PAPERS[p.paper] || PAPERS.white).bg; ctx.fillRect(0, 0, PAGE_W, p.h);
       ctx.restore();
       ctx.save();
@@ -309,7 +308,7 @@ window.Editor = (() => {
     const sx = ((b[0] + b[2]) / 2 - cam.x) * cam.s, sy = (b[1] + L.y - cam.y) * cam.s - 12;
     menuEl.hidden = !!(act && (act.type === 'move' || act.type === 'resize'));
     menuEl.style.left = clamp(sx, 150, W - 150) + 'px';
-    menuEl.style.top = clamp(sy, 110, H - 10) + 'px';
+    menuEl.style.top = clamp(sy, 54, H - 10) + 'px';
   }
   function selBox() {
     const b = sel.bb;
@@ -566,7 +565,7 @@ window.Editor = (() => {
   function addPoints(e, a = act) {
     const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
     const evs = list.length ? list : [e];
-    const st = a.tool === 'hl' ? Math.min(0.5, settings.stab + 0.15) : settings.stab;
+    const st = clamp(settings.stab || 0, 0, 0.6);
     for (const ev of evs) {
       const p = pagePoint(ev, a.pi);
       let pr = a.pen ? ev.pressure : 0.5;
@@ -588,13 +587,13 @@ window.Editor = (() => {
     const a = act;
     snapTimer = setTimeout(() => {
       if (act !== a || a.snapped) return;
-      const shape = recognizeShape(a.pts);
+      const shape = recognizeShape(a.pts, 110 / cam.s);
       if (!shape) return;
       a.raw = a.pts; a.pts = shape.pts; a.snapped = shape.kind;
       if (shape.kind === 'line') a.lineStart = [shape.pts[0], shape.pts[1]];
       drawLiveStroke(a);
       navigator.vibrate?.(8);
-    }, 520);
+    }, 650);
   }
   function moveAction(e) {
     const a = act;
@@ -606,12 +605,17 @@ window.Editor = (() => {
       }
       addPoints(e);
       const n = a.pts.length, lx = a.pts[n - 3], ly = a.pts[n - 2];
-      if (Math.hypot(lx - a.lastStill.x, ly - a.lastStill.y) > 4 / cam.s + 1.5) { a.lastStill = { x: lx, y: ly }; armSnap(); }
+      if (Math.hypot(lx - a.lastStill.x, ly - a.lastStill.y) > 3 / cam.s) { a.lastStill = { x: lx, y: ly }; armSnap(); }
       // predicted points reduce perceived latency
       let pred = null;
       if (e.getPredictedEvents) {
         const pe = e.getPredictedEvents();
-        if (pe.length) { pred = []; for (const ev of pe.slice(0, 2)) { const p = pagePoint(ev, a.pi); pred.push(p.x, p.y, a.pts[n - 1]); } }
+        if (pe.length) {
+          // one short predicted segment only, so ink never overshoots the pen tip
+          const p = pagePoint(pe[0], a.pi), lx = a.pts[n - 3], ly = a.pts[n - 2], d = Math.hypot(p.x - lx, p.y - ly), max = 6 / cam.s;
+          const k = d > max ? max / d : 1;
+          pred = [lx + (p.x - lx) * k, ly + (p.y - ly) * k, a.pts[n - 1]];
+        }
       }
       drawLiveStroke(a, pred);
     } else if (a.type === 'erase') eraseMove(e);
@@ -1336,5 +1340,5 @@ window.Editor = (() => {
     if (e.key === 'PageUp') scrollToPage(Math.max(0, currentPageIndex() - 1));
   }
 
-  return { open: openNb, close, isOpen: () => open, refreshFinger };
+  return { open: openNb, close, isOpen: () => open, refreshFinger, _debug: () => ({ cam: { ...cam }, W, H, fitS, dpr, rect: stage.getBoundingClientRect().toJSON() }) };
 })();

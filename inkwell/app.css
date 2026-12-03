@@ -239,13 +239,13 @@ kbd { font: 600 11px var(--font); padding: 1px 6px; border-radius: 5px; border: 
 #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 #c-live { pointer-events: none; }
 #editor:not([hidden]) #stage { animation: stagein .35s var(--ease); }
-@keyframes stagein { from { opacity: 0; transform: scale(.985); } }
+@keyframes stagein { from { opacity: 0; } }
 #textedit { position: absolute; z-index: 3; margin: 0; padding: 0; border: 0; outline: 1.5px dashed var(--accent); outline-offset: 4px; background: transparent; resize: none; overflow: hidden; line-height: 1.35; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; white-space: pre-wrap; }
 
-.dock { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 2px; padding: 5px; background: var(--glass); backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8); border: 1px solid var(--line-2); border-radius: 16px; box-shadow: var(--shadow-2); max-width: calc(100% - 24px); overflow-x: auto; scrollbar-width: none; }
+.dock { position: relative; z-index: 4; flex: none; display: flex; align-items: center; justify-content: safe center; gap: 2px; padding: 5px 10px; background: var(--surface); border-bottom: 1px solid var(--line-2); box-shadow: 0 1px 3px rgba(16,16,32,.05); overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
 .dock::-webkit-scrollbar { display: none; }
 .tools, .swatches, .sizes { display: flex; align-items: center; gap: 1px; }
-.tool { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; color: var(--muted); position: relative; flex: none; transition: color .15s, background .15s, transform .1s; }
+.tool { width: 44px; height: 44px; border-radius: 11px; display: grid; place-items: center; color: var(--muted); position: relative; flex: none; transition: color .15s, background .15s, transform .1s; }
 .tool .i { width: 21px; height: 21px; }
 .tool:hover { background: var(--surface-2); color: var(--text); }
 .tool:active { transform: scale(.92); }
@@ -270,7 +270,7 @@ kbd { font: 600 11px var(--font); padding: 1px 6px; border-radius: 5px; border: 
 
 .addpage-end { position: absolute; z-index: 3; transform: translateX(-50%); height: 44px; padding: 0 20px; border-radius: 12px; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13.5px; color: var(--muted); border: 1.5px dashed var(--line-2); background: color-mix(in srgb, var(--surface) 60%, transparent); transition: color .15s, border-color .15s, background .15s; }
 .addpage-end:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
-.scrub { position: absolute; right: 4px; top: 70px; bottom: 60px; width: 18px; z-index: 4; opacity: 0; transition: opacity .3s; touch-action: none; }
+.scrub { position: absolute; right: 2px; top: 12px; bottom: 60px; width: 18px; z-index: 4; opacity: 0; transition: opacity .3s; touch-action: none; }
 .scrub.show, .scrub:hover, .scrub.drag { opacity: 1; }
 .scrub-thumb { position: absolute; right: 3px; width: 6px; min-height: 36px; border-radius: 6px; background: var(--faint); cursor: grab; transition: width .15s, background .15s; }
 .scrub.drag .scrub-thumb, .scrub:hover .scrub-thumb { width: 8px; background: var(--accent); }
@@ -453,7 +453,7 @@ kbd { font: 600 11px var(--font); padding: 1px 6px; border-radius: 5px; border: 
   .ed-title { max-width: 26vw; }
   .save-state { display: none; }
   .ed-top .icon-btn { width: 34px; }
-  .dock { top: 8px; }
+  .dock { justify-content: flex-start; padding: 4px 6px; }
   .tool { width: 37px; height: 37px; }
   .modal { padding: 20px; }
   .modal .actions { margin: 22px -20px -20px; padding: 12px 20px; }
