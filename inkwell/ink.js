@@ -38,9 +38,28 @@ function pointInPoly(x, y, poly) { // poly: flat [x,y,...]
 
 /* ---------- stroke items ----------
    { t:'s', tool:'pen'|'hl', st:'f'|'b', c:'#hex', w:size, pts:[x,y,p, x,y,p, ...], bb:[x0,y0,x1,y1] } */
+/* Pen types: f fountain · b ballpoint · m fineliner · p pencil · h brush · c calligraphy · d dashed · r rainbow · n neon */
+const PEN_TYPES = [
+  ['f', 'Fountain', 'Pressure-sensitive ink, tapered ends'],
+  ['b', 'Ballpoint', 'Smooth, even everyday writing'],
+  ['m', 'Fineliner', 'Crisp constant width, great for diagrams'],
+  ['p', 'Pencil', 'Graphite grain; press harder for darker'],
+  ['h', 'Brush', 'Expressive strokes, thin to bold'],
+  ['c', 'Calligraphy', 'Angled nib: thick downstrokes, thin sides'],
+  ['d', 'Dashed', 'Dashed lines for arrows and diagrams'],
+  ['r', 'Rainbow', 'Colour-shifting ink'],
+  ['n', 'Neon', 'Glowing ink for dark paper'],
+];
 function penWidth(it, p) {
   if (it.tool === 'hl') return it.w;
-  return it.st === 'f' ? it.w * (0.28 + 1.12 * p) : it.w * (0.82 + 0.36 * p);
+  switch (it.st) {
+    case 'f': return it.w * (0.28 + 1.12 * p);
+    case 'm': case 'd': return it.w;
+    case 'p': return it.w * (0.7 + 0.5 * p);
+    case 'h': return it.w * (0.12 + 1.9 * Math.pow(p, 1.35));
+    case 'c': return it.w * (0.7 + 0.6 * p); // direction factor applied in buildPath
+    default: return it.w * (0.82 + 0.36 * p);
+  }
 }
 function computeBB(it) {
   const P = it.pts; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -67,7 +86,7 @@ function strokePath(it) {
 function buildPath(P, it) {
   const path = new Path2D();
   const n = P.length / 3;
-  if (it.tool === 'hl') {
+  if (it.tool === 'hl' || it.st === 'd') {
     path.moveTo(P[0], P[1]);
     if (n === 1) { path.lineTo(P[0] + 0.1, P[1]); return path; }
     for (let i = 1; i < n - 1; i++) {
@@ -81,6 +100,22 @@ function buildPath(P, it) {
   // widths, lightly smoothed
   const W = new Array(n);
   for (let i = 0; i < n; i++) W[i] = penWidth(it, P[i * 3 + 2]);
+  if (it.st === 'c') { // calligraphy: width depends on stroke direction vs a 45° nib
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+      const th = Math.atan2(P[b * 3 + 1] - P[a * 3 + 1], P[b * 3] - P[a * 3]);
+      W[i] *= 0.16 + 1.5 * Math.abs(Math.sin(th - Math.PI / 4));
+    }
+  }
+  if (it.st === 'h' || it.st === 'f') { // taper the start and end like a real nib/brush
+    const D = new Array(n); D[0] = 0;
+    for (let i = 1; i < n; i++) D[i] = D[i - 1] + Math.hypot(P[i * 3] - P[i * 3 - 3], P[i * 3 + 1] - P[i * 3 - 2]);
+    const total = D[n - 1], tl = Math.min(it.w * (it.st === 'h' ? 7 : 2.5), total / 3);
+    if (tl > 0.5) for (let i = 0; i < n; i++) {
+      const t = Math.min(1, D[i] / tl, (total - D[i]) / tl);
+      W[i] *= 0.3 + 0.7 * Math.sin(Math.max(0, t) * Math.PI / 2);
+    }
+  }
   for (let k = 0; k < 2; k++) for (let i = 1; i < n - 1; i++) W[i] = (W[i - 1] + W[i] * 2 + W[i + 1]) / 4;
   const L = new Array(n * 2), R = new Array(n * 2), A = new Array(n);
   for (let i = 0; i < n; i++) {
@@ -114,6 +149,16 @@ function drawStroke(ctx, it, paper, path) {
     ctx.strokeStyle = it.c; ctx.lineWidth = it.w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.stroke(path);
     ctx.restore();
+  } else if (it.st === 'd') { // dashed line
+    ctx.save();
+    ctx.strokeStyle = it.c; ctx.lineWidth = it.w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.setLineDash([it.w * 2.6, it.w * 2.4]); ctx.stroke(path);
+    ctx.restore();
+  } else if (it.st === 'p') { // pencil: graphite grain, darker with pressure
+    ctx.save();
+    ctx.globalAlpha = 0.45 + 0.5 * avgPressure(it);
+    ctx.fillStyle = pencilPattern(ctx, it.c); ctx.fill(path);
+    ctx.restore();
   } else if (it.st === 'r') { // rainbow ink
     const b = it.bb || computeBB({ pts: it.pts, w: it.w }).bb;
     const g = ctx.createLinearGradient(b[0], b[1], b[2], b[3]);
@@ -130,6 +175,42 @@ function drawStroke(ctx, it, paper, path) {
   }
 }
 const RAINBOW = ['#ef4444', '#f59e0b', '#eab308', '#22c55e', '#06b6d4', '#6366f1', '#d946ef'];
+const pressCache = new WeakMap();
+function avgPressure(it) {
+  let v = it.pts ? pressCache.get(it) : undefined;
+  if (v === undefined) {
+    let s = 0, n = 0; const P = it.pts || [];
+    for (let i = 2; i < P.length; i += 3) { s += P[i]; n++; }
+    v = n ? s / n : 0.5; if (it.bb) pressCache.set(it, v);
+  }
+  return v;
+}
+const grainCanvases = new Map(), grainPatterns = new WeakMap();
+function pencilPattern(ctx, color) {
+  let byColor = grainPatterns.get(ctx);
+  if (!byColor) { byColor = new Map(); grainPatterns.set(ctx, byColor); }
+  let pat = byColor.get(color);
+  if (pat) return pat;
+  let c = grainCanvases.get(color);
+  if (!c) {
+    c = document.createElement('canvas'); c.width = c.height = 48;
+    const g = c.getContext('2d'), img = g.createImageData(48, 48);
+    const hex = color.replace('#', ''), r = parseInt(hex.slice(0, 2), 16) || 0, gr = parseInt(hex.slice(2, 4), 16) || 0, b = parseInt(hex.slice(4, 6), 16) || 0;
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 48 * 48; i++) {
+      const v = rnd();
+      img.data[i * 4] = r; img.data[i * 4 + 1] = gr; img.data[i * 4 + 2] = b;
+      img.data[i * 4 + 3] = v < 0.18 ? 40 : v < 0.5 ? 150 : 235;
+    }
+    g.putImageData(img, 0, 0);
+    grainCanvases.set(color, c);
+  }
+  pat = ctx.createPattern(c, 'repeat');
+  pat.setTransform && pat.setTransform(new DOMMatrix().scale(0.5)); // fine grain in page units
+  byColor.set(color, pat);
+  return pat;
+}
 
 /* ---------- text items: { t:'x', x, y, w, fs, c, text } ---------- */
 const textCache = new WeakMap();
@@ -271,7 +352,9 @@ function drawPageContent(ctx, page, bgImage, view, skip, fade) {
   ctx.fillStyle = paper.bg; ctx.fillRect(0, 0, PAGE_W, page.h);
   if (bgImage) ctx.drawImage(bgImage, 0, 0, PAGE_W, page.h);
   drawTemplate(ctx, page.template, page.paper, page.h);
-  for (const it of page.items) {
+  // two passes: highlighter sits underneath ink, like a real highlighter on paper
+  for (let pass = 0; pass < 2; pass++) for (const it of page.items) {
+    if ((it.tool === 'hl') !== (pass === 0)) continue;
     if (skip && skip.has(it)) continue;
     if (view) {
       const b = itemBB(it);

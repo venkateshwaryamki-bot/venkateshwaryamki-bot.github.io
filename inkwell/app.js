@@ -122,6 +122,7 @@ const COVERS = [
 const SUBJECT_EMOJI = ['📘', '📗', '📕', '📙', '🧪', '🧬', '⚛️', '🧮', '📐', '💻', '🎨', '🎵', '🌍', '📜', '💼', '🧠', '✍️', '⭐', '🏛️', '🩺', '⚖️', '📊', '🗣️', '🌱'];
 const SUBJECT_COLORS = ['#E0E7FF', '#FCE7F3', '#DCFCE7', '#FEF3C7', '#CFFAFE', '#EDE9FE', '#FFE4E6', '#E2E8F0'];
 const subjectById = id => settings.subjects.find(s => s.id === id);
+const isPdf = nb => !!(nb && nb.pdf);
 
 function newPage(nbId, template, paper, size) {
   return { id: uid(), nb: nbId, template: template || 'lined', paper: paper || 'white', h: PAGE_SIZES[size] || PAGE_SIZES.a4, bg: null, items: [] };
@@ -474,6 +475,13 @@ function loadPdfJs() {
     document.head.append(s);
   }));
 }
+async function resolveDest(doc, dest) {
+  try {
+    if (typeof dest === 'string') dest = await doc.getDestination(dest);
+    if (!dest || !dest[0]) return null;
+    return typeof dest[0] === 'number' ? dest[0] : await doc.getPageIndex(dest[0]);
+  } catch { return null; }
+}
 async function importPDF(file) {
   try {
     toast('Opening PDF…', 20000);
@@ -489,18 +497,49 @@ async function importPDF(file) {
       const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
       await pg.render({ canvasContext: cx, viewport: vp }).promise;
       const bg = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
-      pages.push({ id: uid(), nb: id, template: 'blank', paper: 'white', h: Math.round(PAGE_W * vp.height / vp.width), bg, items: [] });
+      const k = PAGE_W / vp.width, r1 = v => Math.round(v * 10) / 10;
+      // searchable text: [string, x, y, w, h] in page units
+      const tx = [];
+      try {
+        const tc = await pg.getTextContent();
+        for (const it of tc.items) {
+          if (!it.str || !it.str.trim()) continue;
+          const m = lib.Util.transform(vp.transform, it.transform), fh = Math.hypot(m[2], m[3]);
+          tx.push([it.str, r1(m[4] * k), r1((m[5] - fh) * k), r1(it.width * vp.scale * k), r1(fh * 1.15 * k)]);
+        }
+      } catch {}
+      // tappable links (internal page links and web links)
+      const links = [];
+      try {
+        for (const a of await pg.getAnnotations()) {
+          if (a.subtype !== 'Link' || !a.rect) continue;
+          const [x1, y1, x2, y2] = vp.convertToViewportRectangle(a.rect);
+          const L = { x: r1(Math.min(x1, x2) * k), y: r1(Math.min(y1, y2) * k), w: r1(Math.abs(x2 - x1) * k), h: r1(Math.abs(y2 - y1) * k) };
+          if (a.url) L.url = a.url;
+          else if (a.dest) { const d = await resolveDest(doc, a.dest); if (d != null) L.page = d; else continue; }
+          else continue;
+          links.push(L);
+        }
+      } catch {}
+      pages.push({ id: uid(), nb: id, template: 'blank', paper: 'white', h: Math.round(PAGE_W * vp.height / vp.width), bg, items: [], tx, links });
       pg.cleanup();
     }
-    // keep the PDF's own chapters as page bookmarks
+    // the PDF's table of contents (all levels); top-level chapters also become bookmarks
+    const outline = [];
     try {
-      for (const o of (await doc.getOutline()) || []) {
-        let dest = o.dest; if (typeof dest === 'string') dest = await doc.getDestination(dest);
-        if (dest && dest[0]) { const idx = await doc.getPageIndex(dest[0]); if (pages[idx]) { pages[idx].bm = true; pages[idx].bmTitle = o.title; } }
-      }
+      const walk = async (list, level) => {
+        for (const o of list || []) {
+          const idx = await resolveDest(doc, o.dest);
+          outline.push({ t: o.title, p: idx, l: level });
+          if (idx != null && level === 0 && pages[idx]) { pages[idx].bm = true; pages[idx].bmTitle = o.title; }
+          if (o.items && o.items.length && level < 4) await walk(o.items, level + 1);
+        }
+      };
+      await walk(await doc.getOutline(), 0);
     } catch {}
     const folder = Library.filter.startsWith('s:') ? Library.filter.slice(2) : null;
-    const nb = { id, title: file.name.replace(/\.pdf$/i, ''), cover: COVERS[1], template: 'blank', paper: 'white', size: 'a4', folder, created: now, updated: now, pageIds: pages.map(p => p.id), fav: false, trashed: 0, thumb: null, text: '', recs: 0 };
+    const text = pages.map(p => p.tx.map(t => t[0]).join(' ')).join(' ').slice(0, 80000);
+    const nb = { id, title: file.name.replace(/\.pdf$/i, ''), cover: COVERS[1], template: 'blank', paper: 'white', size: 'a4', folder, created: now, updated: now, pageIds: pages.map(p => p.id), fav: false, trashed: 0, thumb: null, text, recs: 0, pdf: true, outline };
     await DB.putMany('pages', pages); await DB.put('notebooks', nb);
     toast(`Imported ${pages.length} pages — write on them! ✍️`);
     openNotebook(id);
@@ -598,6 +637,8 @@ const Library = {
     };
     link('all', 'All notebooks', svg('book'), act.length);
     link('fav', 'Favourites', svg('star'), act.filter(n => n.fav).length);
+    const pdfN = act.filter(isPdf).length;
+    if (pdfN) link('pdf', 'PDFs', svg('pdf'), pdfN);
     nav.append(h('div', { class: 'side-label' }, 'Subjects', h('button', { title: 'New subject', html: svg('plus'), onclick: () => subjectDialog() })));
     for (const s of settings.subjects) {
       const x = h('span', { class: 'x', title: 'Subject options', html: svg('dots') });
@@ -616,8 +657,8 @@ const Library = {
     const grid = $('#grid'); grid.innerHTML = '';
     const q = this.q.toLowerCase(), sort = $('#sort').value, f = this.filter;
     const subj = f.startsWith('s:') ? subjectById(f.slice(2)) : null;
-    $('#lib-heading').textContent = q ? `Results for “${this.q}”` : f === 'fav' ? '⭐ Favourites' : f === 'trash' ? '🗑️ Trash' : subj ? `${subj.emoji} ${subj.name}` : 'All notebooks';
-    let items = this.list.filter(n => f === 'trash' ? n.trashed : !n.trashed && (f !== 'fav' || n.fav) && (!subj || n.folder === subj.id));
+    $('#lib-heading').textContent = q ? `Results for “${this.q}”` : f === 'fav' ? '⭐ Favourites' : f === 'pdf' ? '📄 PDFs' : f === 'trash' ? '🗑️ Trash' : subj ? `${subj.emoji} ${subj.name}` : 'All notebooks';
+    let items = this.list.filter(n => f === 'trash' ? n.trashed : !n.trashed && (f !== 'fav' || n.fav) && (f !== 'pdf' || isPdf(n)) && (!subj || n.folder === subj.id));
     if (q) items = this.list.filter(n => !n.trashed && ((n.title || '').toLowerCase().includes(q) || (n.text || '').toLowerCase().includes(q) || (subjectById(n.folder)?.name || '').toLowerCase().includes(q)));
     items.sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title) : (b[sort] || 0) - (a[sort] || 0));
     $('#lib-count').textContent = items.length; $('#lib-count').hidden = !items.length;
@@ -663,7 +704,7 @@ const Library = {
       h('div', { class: 'label' }, s ? `${s.emoji} ${s.name}` : '✦ Notebook'),
       h('div', { class: 'sheet', style: nb.thumb ? { backgroundImage: `url(${nb.thumb})` } : { background: (PAPERS[nb.paper] || PAPERS.white).bg } }),
       nb.fav ? h('div', { class: 'fav', html: svg('star') }) : null,
-      h('div', { class: 'badges' }, nb.recs ? h('span', { class: 'badge rec' }, `🎙 ${nb.recs}`) : null, h('span', { class: 'badge' }, `${nb.pageIds.length} page${nb.pageIds.length === 1 ? '' : 's'}`)));
+      h('div', { class: 'badges' }, nb.recs ? h('span', { class: 'badge rec' }, `🎙 ${nb.recs}`) : null, isPdf(nb) ? h('span', { class: 'badge' }, 'PDF') : null, h('span', { class: 'badge' }, `${nb.pageIds.length} page${nb.pageIds.length === 1 ? '' : 's'}`)));
     const card = h('div', { class: 'card' }, cover,
       h('div', { class: 'card-meta' }, h('div', { class: 'tt' }, h('div', { class: 'card-title' }, nb.title), h('div', { class: 'card-date' }, fmtDate(nb.updated))), more));
     more.onclick = () => this.menuFor(nb, more);
