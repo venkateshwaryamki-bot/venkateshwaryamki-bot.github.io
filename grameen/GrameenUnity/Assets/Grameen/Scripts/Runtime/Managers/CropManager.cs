@@ -73,7 +73,7 @@ namespace Grameen
                         v.tiles[cz * g + cx] = r;
                     }
                 // Crop rows (scaled vertically by growth)
-                var crop = ProcMesh.Make("Crop", v.root, ProcMesh.CropRows("plotcrop", p.sizeX - 2f, p.sizeZ - 2f, 0.9f, 0.55f, 1f, 0.32f, 7), weedMat, new Vector3(1f, 0.04f, 1f), Vector3.one, null, false, Layers.Detail);
+                var crop = ProcMesh.Make("Crop", v.root, ProcMesh.CropRows("plotcrop", p.sizeX - 2f, p.sizeZ - 2f, 1.8f, 1.2f, 1f, 0.5f, 7), weedMat, new Vector3(1f, 0.04f, 1f), Vector3.one, null, false, Layers.Detail);
                 v.crop = crop.GetComponent<Renderer>(); v.cropMF = crop.GetComponent<MeshFilter>();
                 v.crop.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 var weeds = ProcMesh.Make("Weeds", v.root, ProcMesh.CropRows("plotweeds", p.sizeX - 2f, p.sizeZ - 2f, 3.1f, 2.3f, 0.4f, 0.3f, 13), weedMat, new Vector3(1f, 0.04f, 1f), Vector3.one, null, false, Layers.Detail);

@@ -24,12 +24,13 @@ namespace Grameen
             GUILayout.Label("<i>Build Your Land. Grow Your Legacy.</i>", Styles.Label);
             GUILayout.Space(26);
             var sl = gm.SaveLoad;
+            System.Action after = null; // run after EndArea so GUILayout stays balanced
             switch (menuPage)
             {
                 case 0:
                     {
                         var auto = sl.Header(SaveLoadManager.AutoSlot);
-                        if (auto != null && LButton("Continue\n<size=13>" + auto.farmName + " · " + SimCalendar.FormatDate(auto.day) + "</size>", true, 62, Styles.Primary)) { sl.Load(SaveLoadManager.AutoSlot); return; }
+                        if (auto != null && LButton("Continue\n<size=13>" + auto.farmName + " · " + SimCalendar.FormatDate(auto.day) + "</size>", true, 62, Styles.Primary)) after = () => sl.Load(SaveLoadManager.AutoSlot);
                         if (LButton("New farm", true, 52, auto == null ? Styles.Primary : Styles.Button)) menuPage = 1;
                         if (LButton("Load game", true, 52)) menuPage = 2;
                         if (LButton("Settings", true, 52)) menuPage = 3;
@@ -43,14 +44,14 @@ namespace Grameen
                     newFarmName = GUILayout.TextField(newFarmName ?? "", 28, GUILayout.Height(44));
                     GUILayout.Label("You start on 5 January 2026 with " + SimMath.Rupees(sim.Config.economy.startingCash) + " in the bank and a " + SimMath.Rupees(sim.Config.economy.startingLoan) + " crop loan. Mosambi trees are 4 years old, oil palms 3 years.", Styles.Small);
                     if (sl.Exists(SaveLoadManager.AutoSlot)) GUILayout.Label("<color=#ffcc66>Starting a new farm replaces the autosave (manual slots are kept).</color>", Styles.Small);
-                    if (LButton("Start farming", !string.IsNullOrEmpty(newFarmName), 56, Styles.Primary)) { menuPage = 0; gm.StartNewGame(newFarmName.Trim()); return; }
+                    if (LButton("Start farming", !string.IsNullOrEmpty(newFarmName), 56, Styles.Primary)) { menuPage = 0; string n = newFarmName.Trim(); after = () => gm.StartNewGame(n); }
                     if (LButton("Back", true, 44)) menuPage = 0;
                     break;
                 case 2:
                     for (int s = 0; s < SaveLoadManager.SlotCount; s++)
                     {
                         var h = sl.Header(s);
-                        if (LButton(sl.SlotName(s) + "\n<size=13>" + (h == null ? "Empty" : h.farmName + " · " + SimCalendar.FormatDate(h.day) + " · " + h.savedAt) + "</size>", h != null, 58)) { menuPage = 0; sl.Load(s); return; }
+                        if (LButton(sl.SlotName(s) + "\n<size=13>" + (h == null ? "Empty" : h.farmName + " · " + SimCalendar.FormatDate(h.day) + " · " + h.savedAt) + "</size>", h != null, 58)) { menuPage = 0; int slot = s; after = () => sl.Load(slot); }
                     }
                     if (LButton("Back", true, 44)) menuPage = 0;
                     break;
@@ -70,6 +71,7 @@ namespace Grameen
             }
             GUILayout.EndArea();
             GUI.Label(new Rect(W - 260, H - 28, 250, 24), "Milestone 1 prototype", Styles.Small);
+            if (after != null) after();
         }
 
         // ------------------------------------------------------------------ Dialog frame
