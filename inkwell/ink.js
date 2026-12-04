@@ -387,21 +387,38 @@ function strokeHit(it, x, y, r) {
   return false;
 }
 /* Returns a new items array (or null if nothing changed). */
-function eraseItems(items, x, y, r, mode) {
+function eraseItems(items, x, y, r, mode, hlOnly) {
   let changed = false; const out = [];
   for (const it of items) {
-    if (it.t !== 's' || !bbHit(it.bb, x, y, r + it.w)) { out.push(it); continue; }
+    if (it.t !== 's') {
+      // "Erase by line" also removes stickers, text boxes, images and tape it touches (like Samsung Notes)
+      if (mode === 'stroke' && !hlOnly) {
+        const b = itemBB(it);
+        if (x + r >= b[0] && x - r <= b[2] && y + r >= b[1] && y - r <= b[3]) { changed = true; continue; }
+      }
+      out.push(it); continue;
+    }
+    if (hlOnly && it.tool !== 'hl') { out.push(it); continue; }
+    if (!bbHit(it.bb, x, y, r + it.w)) { out.push(it); continue; }
     const rr = r + (it.tool === 'hl' ? it.w / 2 : it.w * 0.35);
     if (!strokeHit(it, x, y, rr)) { out.push(it); continue; }
     changed = true;
     if (mode === 'stroke') continue;
-    // partial: split stroke into runs of surviving points
-    const P = it.pts, n = P.length / 3; let run = [];
-    const flush = () => { if (run.length >= 6) { const n = makeStroke(it.tool, it.st, it.c, it.w, run); if (it.rec) { n.rec = it.rec; n.rt = it.rt; } out.push(n); } run = []; };
+    // area eraser: add points along long segments so fast strokes are cut exactly, then split
+    const P = it.pts, n = P.length / 3, D = [], step = Math.max(0.8, rr / 3);
     for (let i = 0; i < n; i++) {
-      const px = P[i * 3], py = P[i * 3 + 1];
-      if (Math.hypot(px - x, py - y) <= rr) flush();
-      else run.push(px, py, P[i * 3 + 2]);
+      if (i) {
+        const ax = P[i * 3 - 3], ay = P[i * 3 - 2], ap = P[i * 3 - 1], bx = P[i * 3], by = P[i * 3 + 1], bp = P[i * 3 + 2];
+        const k = Math.floor(Math.hypot(bx - ax, by - ay) / step);
+        for (let j = 1; j < k; j++) { const t = j / k; D.push(ax + (bx - ax) * t, ay + (by - ay) * t, ap + (bp - ap) * t); }
+      }
+      D.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+    }
+    let run = [];
+    const flush = () => { if (run.length >= 6) { const s2 = makeStroke(it.tool, it.st, it.c, it.w, run); if (it.rec) { s2.rec = it.rec; s2.rt = it.rt; } out.push(s2); } run = []; };
+    for (let i = 0; i < D.length; i += 3) {
+      if (Math.hypot(D[i] - x, D[i + 1] - y) <= rr) flush();
+      else run.push(D[i], D[i + 1], D[i + 2]);
     }
     flush();
   }

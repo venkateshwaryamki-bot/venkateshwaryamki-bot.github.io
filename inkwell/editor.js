@@ -19,6 +19,7 @@ window.Editor = (() => {
   }, (() => { try { return JSON.parse(localStorage.getItem('inkwell.tools')) || {}; } catch { return {}; } })());
   prefs.tape = prefs.tape || { c: '#f9a8d4' };
   if (prefs.hl.straight === undefined) prefs.hl.straight = true;
+  if (prefs.eraser.v !== 2) prefs.eraser = { w: 28, sizes: [16, 28, 48], mode: prefs.eraser.mode || 'stroke', hlOnly: false, v: 2 }; // sizes are now screen pixels
   if (prefs.pen.press === undefined) prefs.pen.press = true;
   prefs.favs = prefs.favs || [
     { tool: 'pen', st: 'f', c: '#1c1b19', w: 3 }, { tool: 'pen', st: 'b', c: '#1d4ed8', w: 2.6 },
@@ -36,10 +37,19 @@ window.Editor = (() => {
   }
   prefs.tapeColors = prefs.tapeColors || ['#f9a8d4', '#fcd34d', '#93c5fd', '#86efac', '#c4b5fd', '#475569'];
   const STICKERS = {
-    Study: ['⭐', '✅', '❌', '❗', '❓', '💡', '📌', '📎', '📝', '📚', '🎯', '🔑', '⚠️', '🧠', '🔬', '🧪', '🧮', '📐', '📈', '🗓️', '⏰'],
-    Fun: ['😀', '😎', '🥳', '🤓', '🤯', '😴', '🥹', '😍', '🙌', '👍', '👏', '💪', '🔥', '✨', '🌈', '🎉', '💯', '🚀', '🍀', '☕', '🍕'],
-    Cute: ['🐱', '🐶', '🦊', '🐼', '🐸', '🦄', '🐝', '🌸', '🌻', '🌙', '☀️', '⛅', '❤️', '💜', '💙', '💚', '🧡', '🎀', '🍓', '🧁', '🎈'],
+    Study: ['⭐', '✅', '❌', '❗', '❓', '💡', '📌', '📎', '📝', '📚', '🎯', '🔑', '⚠️', '🧠', '🔬', '🧪', '🧮', '📐', '📈', '🗓️', '⏰', '🏆', '🎓', '✏️', '🖍️', '📖', '🔖', '💯'],
+    Faces: ['😀', '😄', '😊', '😎', '🥳', '🤓', '🤔', '🤯', '😴', '🥹', '😍', '😅', '😭', '😤', '🙃', '😇', '🤩', '😬', '🫡', '🤗', '😌'],
+    Hands: ['👍', '👎', '👏', '🙌', '👌', '✌️', '🤞', '💪', '👉', '👈', '👆', '👇', '✍️', '🙏', '🤝', '👋'],
+    Nature: ['🌸', '🌻', '🌷', '🍀', '🌿', '🌵', '🌈', '☀️', '🌙', '⭐', '⛅', '❄️', '🔥', '💧', '🌊', '🍂'],
+    Animals: ['🐱', '🐶', '🦊', '🐼', '🐨', '🐸', '🦄', '🐝', '🦋', '🐢', '🐧', '🦉', '🐰', '🐻', '🐙', '🐳'],
+    Food: ['☕', '🍵', '🧋', '🍕', '🍔', '🍟', '🍩', '🍪', '🧁', '🍰', '🍓', '🍎', '🍉', '🍫', '🍿', '🥑'],
+    Hearts: ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '💖', '💕', '💯', '✨', '🎉', '🎈', '🎀', '🎁'],
+    Arrows: ['➡️', '⬅️', '⬆️', '⬇️', '↗️', '↘️', '↙️', '↖️', '↔️', '↕️', '🔄', '🔁', '▶️', '⏩', '✔️', '✖️', '➕', '➖', '❗', '⁉️'],
+    Numbers: ['0️⃣', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟', '🅰️', '🅱️', '🆗', '🆕', '🆒'],
   };
+  const LABELS = [['IMPORTANT', '#DC2626'], ['EXAM', '#7C3AED'], ['TO DO', '#2563EB'], ['DONE ✓', '#059669'], ['REVIEW', '#EA580C'], ['REMEMBER', '#DB2777'],
+    ['FORMULA', '#0891B2'], ['IDEA', '#CA8A04'], ['QUESTION', '#4F46E5'], ['DEADLINE', '#B91C1C'], ['NOTE', '#475569'], ['KEY POINT', '#0F766E']];
+  const WASHI = [['#F9A8D4', '#FCE7F3'], ['#93C5FD', '#DBEAFE'], ['#86EFAC', '#DCFCE7'], ['#FCD34D', '#FEF3C7'], ['#C4B5FD', '#EDE9FE'], ['#FDBA74', '#FFEDD5']];
   const savePrefs = () => { try { localStorage.setItem('inkwell.tools', JSON.stringify(prefs)); } catch {} };
 
   // ---- state ----
@@ -105,11 +115,8 @@ window.Editor = (() => {
     $('#f-image').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) insertImage(f); };
     $('#ed-back').onclick = () => { location.hash = '#/'; };
     $('#ed-undo').onclick = undo; $('#ed-redo').onclick = redo;
-    $('#ed-finger').onclick = () => {
-      settings.penOnly = penOnly() ? 'off' : 'on'; saveSettings(); refreshFinger();
-      toast(penOnly() ? 'Pen only — fingers scroll & zoom' : 'Finger drawing on');
-    };
-    $('#ed-addpage').onclick = e => addPageMenu(e.currentTarget);
+    const fingerBtn = $('#ed-finger'); if (fingerBtn) fingerBtn.onclick = toggleFinger;
+    const addBtn = $('#ed-addpage'); if (addBtn) addBtn.onclick = e => addPageMenu(e.currentTarget);
     $('#ed-pages').onclick = togglePages;
     $('#pp-close').onclick = togglePages;
     $('#pp-add').onclick = () => { addPage(pages.length); renderPagesPanel(); };
@@ -173,7 +180,7 @@ window.Editor = (() => {
     if (!nb.pdf && pages[0].bg) { nb.pdf = true; metaDirty = true; }
     const vw = (() => { try { return JSON.parse(localStorage.getItem('inkwell.view.' + nb.id)) || {}; } catch { return {}; } })();
     setReading(!!vw.reading, true); paged = !!vw.paged; applyNight();
-    applyUI(); if (ui.full) try { window.InkwellAndroid?.setImmersive(true); } catch {}
+    applyUI(); editorWantsFull = !!ui.full; syncImmersive();
     closeFind();
     const cp = currentPageIndex();
     if (cp > 0) setTimeout(() => toast(`Resumed on page ${cp + 1} of ${pages.length}`), 300);
@@ -186,7 +193,7 @@ window.Editor = (() => {
     commitText();
     if (rec) await stopRecord();
     closePlayer();
-    if (ui.full) try { window.InkwellAndroid?.setImmersive(false); if (document.fullscreenElement) document.exitFullscreen?.(); } catch {}
+    editorWantsFull = false; syncImmersive();
     $('#editor').classList.remove('fs');
     try { localStorage.setItem('inkwell.pos.' + nb.id, JSON.stringify(cam)); localStorage.setItem('inkwell.view.' + nb.id, JSON.stringify({ reading, paged })); } catch {}
     closeFind();
@@ -456,7 +463,7 @@ window.Editor = (() => {
     try { stage.setPointerCapture(e.pointerId); } catch {}
     let t = tool;
     if (isPen && ((e.buttons & 32) || e.button === 5)) t = 'eraser';
-    else if (isPen && (e.buttons & 2) && settings.sideButton !== 'none') t = settings.sideButton;
+    else if (isPen && ((e.buttons & 2) || e.button === 2) && settings.sideButton !== 'none') t = settings.sideButton;
     startAction(t, e);
     if (act) act.finger = isTouch;
   }
@@ -788,18 +795,125 @@ window.Editor = (() => {
     }
   }
   /* ---- stickers ---- */
-  function stickerPicker(anchor) {
-    let cat = 'Study';
-    const grid = h('div', { class: 'stickers' });
-    const draw = () => { grid.innerHTML = ''; STICKERS[cat].forEach(e => grid.append(h('button', { onclick: () => { P.close(); insertSticker(e); } }, e))); };
-    const P = popover(anchor, h('div', {}, h('div', { style: { marginBottom: '10px' } }, seg(Object.keys(STICKERS).map(k => [k, k]), cat, v => { cat = v; draw(); })), grid), { pad: true });
+  /* ---- sticker collection (Samsung Notes-style): recent, my stickers, labels, washi tape, emoji ---- */
+  function labelSticker(text, color) {
+    const c = document.createElement('canvas'), x = c.getContext('2d'), fs = 44;
+    x.font = `800 ${fs}px "Plus Jakarta Sans", system-ui, sans-serif`;
+    const w = Math.ceil(x.measureText(text).width) + 64, hh = 84; c.width = w; c.height = hh;
+    x.fillStyle = color; x.beginPath(); x.roundRect ? x.roundRect(4, 4, w - 8, hh - 8, 18) : x.rect(4, 4, w - 8, hh - 8); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(4, 4, w - 8, (hh - 8) / 2);
+    x.fillStyle = '#fff'; x.font = `800 ${fs}px "Plus Jakarta Sans", system-ui, sans-serif`; x.textBaseline = 'middle'; x.fillText(text, 32, hh / 2 + 2);
+    return { src: c.toDataURL('image/png'), w: w, h: hh };
+  }
+  function washiSticker(a, b) {
+    const c = document.createElement('canvas'), x = c.getContext('2d'), w = 520, hh = 90; c.width = w; c.height = hh;
+    x.globalAlpha = 0.85; x.fillStyle = a; x.beginPath();
+    x.moveTo(0, 6); for (let i = 0; i <= 10; i++) x.lineTo(i % 2 ? 6 : 0, 6 + i * 7.8); // torn left edge
+    x.lineTo(w, hh - 6); for (let i = 10; i >= 0; i--) x.lineTo(w - (i % 2 ? 6 : 0), 6 + i * 7.8);
+    x.closePath(); x.fill();
+    x.globalAlpha = 0.5; x.strokeStyle = b; x.lineWidth = 12;
+    for (let i = -hh; i < w; i += 34) { x.beginPath(); x.moveTo(i, hh); x.lineTo(i + hh, 0); x.stroke(); }
+    return { src: c.toDataURL('image/png'), w, h: hh };
+  }
+  async function myStickers() { try { return (await DB.all('stickers')).sort((a, b) => b.created - a.created); } catch { return []; } }
+  function pushRecent(r) {
+    prefs.recentStickers = [r].concat((prefs.recentStickers || []).filter(x => JSON.stringify(x) !== JSON.stringify(r))).slice(0, 24);
+    savePrefs();
+  }
+  async function stickerPicker(anchor) {
+    let tab = (prefs.recentStickers || []).length ? 'recent' : 'emoji', cat = 'Study', editing = false;
+    const body = h('div', { class: 'stk-body' });
+    const tabs = h('div', { class: 'stk-tabs' });
+    const mine = await myStickers();
+    const byId = new Map(mine.map(s => [s.id, s]));
+    const tile = (content, onPick, extra) => { const b = h('button', { class: 'stk', onclick: onPick }, content); if (extra) b.append(extra); return b; };
+    const img = src => h('img', { src, alt: '', draggable: 'false' });
+    const draw = async () => {
+      tabs.innerHTML = '';
+      [['recent', 'Recent'], ['mine', 'My stickers'], ['labels', 'Labels'], ['washi', 'Washi tape'], ['emoji', 'Emoji']].forEach(([k, l]) =>
+        tabs.append(h('button', { class: tab === k ? 'on' : '', onclick: () => { tab = k; editing = false; draw(); } }, l)));
+      body.innerHTML = '';
+      if (tab === 'emoji') {
+        const cats = h('div', { class: 'stk-cats' });
+        Object.keys(STICKERS).forEach(c => cats.append(h('button', { class: c === cat ? 'on' : '', onclick: () => { cat = c; draw(); } }, STICKERS[c][0] + ' ' + c)));
+        const g = h('div', { class: 'stk-grid emoji' });
+        STICKERS[cat].forEach(em => g.append(tile(em, () => { P.close(); pushRecent({ k: 'e', v: em }); insertSticker(em); })));
+        body.append(cats, g);
+      } else if (tab === 'labels') {
+        const g = h('div', { class: 'stk-grid wide' });
+        LABELS.forEach(([t, c], i) => g.append(tile(h('span', { class: 'lbl-prev', style: { background: c } }, t), () => { P.close(); pushRecent({ k: 'l', i }); insertImageSticker(labelSticker(t, c), 220); })));
+        body.append(g);
+      } else if (tab === 'washi') {
+        const g = h('div', { class: 'stk-grid wide' });
+        WASHI.forEach(([a, b], i) => { const s = washiSticker(a, b); g.append(tile(img(s.src), () => { P.close(); pushRecent({ k: 'w', i }); insertImageSticker(washiSticker(a, b), 320); })); });
+        body.append(g);
+      } else if (tab === 'mine') {
+        const g = h('div', { class: 'stk-grid' });
+        g.append(tile(h('span', { class: 'stk-add', html: svg('plus') + '<small>From gallery</small>' }), () => { P.close(); pickStickerImage(); }));
+        mine.forEach(s => g.append(tile(img(s.src), () => {
+          if (editing) return;
+          P.close(); pushRecent({ k: 'm', id: s.id }); insertImageSticker(s, Math.min(260, s.w));
+        }, editing ? h('span', { class: 'stk-del', title: 'Delete', html: svg('x'), onclick: async ev => { ev.stopPropagation(); await DB.del('stickers', s.id); mine.splice(mine.indexOf(s), 1); byId.delete(s.id); draw(); } }) : null)));
+        body.append(g, h('div', { class: 'stk-foot' },
+          h('span', {}, mine.length ? 'Tip: lasso anything you drew → “Save as sticker”.' : 'Make your own: lasso a drawing → “Save as sticker”, or add a photo.'),
+          mine.length ? h('button', { class: 'btn small', onclick: () => { editing = !editing; draw(); } }, editing ? 'Done' : 'Edit') : null));
+      } else { // recent
+        const g = h('div', { class: 'stk-grid' });
+        const rec = (prefs.recentStickers || []).filter(r => r.k !== 'm' || byId.has(r.id));
+        if (!rec.length) body.append(h('div', { class: 'pp-empty' }, 'Stickers you use will appear here.'));
+        rec.forEach(r => {
+          if (r.k === 'e') g.append(tile(h('span', { class: 'emo-big' }, r.v), () => { P.close(); pushRecent(r); insertSticker(r.v); }));
+          else if (r.k === 'l' && LABELS[r.i]) g.append(tile(h('span', { class: 'lbl-prev small', style: { background: LABELS[r.i][1] } }, LABELS[r.i][0]), () => { P.close(); pushRecent(r); insertImageSticker(labelSticker(...LABELS[r.i]), 220); }));
+          else if (r.k === 'w' && WASHI[r.i]) g.append(tile(img(washiSticker(...WASHI[r.i]).src), () => { P.close(); pushRecent(r); insertImageSticker(washiSticker(...WASHI[r.i]), 320); }));
+          else if (r.k === 'm') { const s = byId.get(r.id); g.append(tile(img(s.src), () => { P.close(); pushRecent(r); insertImageSticker(s, Math.min(260, s.w)); })); }
+        });
+        body.append(g);
+      }
+      P.place();
+    };
+    const P = popover(anchor, h('div', {}, tabs, body), { pad: true });
+    P.pop.classList.add('stk-pop');
     draw();
   }
-  function insertSticker(e) {
+  function insertSticker(em) {
     const pi = currentPageIndex(), page = pages[pi], L = layout[pi], w = 90;
-    const it = { t: 'k', e, w, x: clamp(cam.x + W / cam.s / 2 - w / 2 + (Math.random() - .5) * 60, 0, PAGE_W - w), y: clamp(cam.y + H / cam.s / 2 - L.y - w / 2 + (Math.random() - .5) * 60, 0, page.h - w) };
+    const it = { t: 'k', e: em, w, x: clamp(cam.x + W / cam.s / 2 - w / 2 + (Math.random() - .5) * 60, 0, PAGE_W - w), y: clamp(cam.y + H / cam.s / 2 - L.y - w / 2 + (Math.random() - .5) * 60, 0, page.h - w) };
     commit(page, page.items.concat([it]));
     setTool('lasso'); makeSelection(page, new Set([it]));
+  }
+  function insertImageSticker(s, width) {
+    const pi = currentPageIndex(), page = pages[pi], L = layout[pi];
+    const w = Math.min(width, PAGE_W * 0.8), hh = w * s.h / s.w;
+    const it = { t: 'i', stk: 1, src: s.src, w, h: hh,
+      x: clamp(cam.x + W / cam.s / 2 - w / 2 + (Math.random() - .5) * 40, 0, PAGE_W - w), y: clamp(cam.y + H / cam.s / 2 - L.y - hh / 2 + (Math.random() - .5) * 40, 0, page.h - hh) };
+    commit(page, page.items.concat([it]));
+    setTool('lasso'); makeSelection(page, new Set([it]));
+  }
+  function pickStickerImage() {
+    const inp = h('input', { type: 'file', accept: 'image/*' });
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      try {
+        const bmp = await createImageBitmap(f), sc = Math.min(1, 640 / Math.max(bmp.width, bmp.height));
+        const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+        const s = { id: uid(), src: c.toDataURL('image/png'), w: c.width, h: c.height, created: Date.now() };
+        await DB.put('stickers', s); pushRecent({ k: 'm', id: s.id });
+        insertImageSticker(s, Math.min(260, s.w)); toast('Added to My stickers ⭐');
+      } catch { toast('Couldn’t use that image'); }
+    };
+    inp.click();
+  }
+  async function saveSelectionAsSticker() {
+    if (!sel) return;
+    const items = sel.page.items.filter(i => sel.set.has(i)), b = sel.bb;
+    const bw = b[2] - b[0], bh = b[3] - b[1], k = Math.min(3, 700 / Math.max(bw, bh));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bw * k)); c.height = Math.max(1, Math.round(bh * k));
+    const x = c.getContext('2d'); x.scale(k, k); x.translate(-b[0], -b[1]);
+    for (let pass = 0; pass < 2; pass++) for (const it of items) if ((it.tool === 'hl') === (pass === 0)) drawItem(x, it, 'white');
+    const s = { id: uid(), src: c.toDataURL('image/png'), w: c.width, h: c.height, created: Date.now() };
+    await DB.put('stickers', s); pushRecent({ k: 'm', id: s.id });
+    toast('⭐ Saved to My stickers');
   }
   /* ---- bookmarks ---- */
   function toggleBookmark() {
@@ -870,10 +984,7 @@ window.Editor = (() => {
     ui.full = on;
     if (on) { ui.min = true; } // full screen starts with the compact toolbar
     saveUI(); applyUI();
-    try {
-      if (window.InkwellAndroid) window.InkwellAndroid.setImmersive(on);
-      else if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen?.();
-    } catch {}
+    editorWantsFull = on; syncImmersive();
     toast(on ? 'Full screen — tap ⤢ on the mini toolbar to exit' : 'Exited full screen', 1800);
   }
   function setMin(on) { ui.min = on; if (!on) ui.bubble = false; saveUI(); applyUI(); }
@@ -1042,20 +1153,21 @@ window.Editor = (() => {
 
   /* ---- eraser ---- */
   function eraseMove(e) {
-    const a = act, page = pages[a.pi], r = prefs.eraser.w / 2 / Math.min(cam.s / fitS, 1.6) * 1.0;
+    const a = act, page = pages[a.pi], r = eraserRadius();
     const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
     for (const ev of (list.length ? list : [e])) {
       const p = pagePoint(ev, a.pi);
       const from = a.last || p, d = Math.hypot(p.x - from.x, p.y - from.y), steps = Math.max(1, Math.ceil(d / (r / 2)));
       for (let s = 1; s <= steps; s++) {
         const x = from.x + (p.x - from.x) * s / steps, y = from.y + (p.y - from.y) * s / steps;
-        const out = eraseItems(page.items, x, y, r, prefs.eraser.mode);
+        const out = eraseItems(page.items, x, y, r, prefs.eraser.mode, prefs.eraser.hlOnly);
         if (out) { page.items = out; markDirty(page); requestRender(); }
       }
       a.last = p;
     }
     drawEraserCursor(a.pi, a.last, r);
   }
+  function eraserRadius() { return (prefs.eraser.w / 2) / cam.s; } // constant size on screen at any zoom
   function drawEraserCursor(pi, p, r) {
     clearLive(); if (pi < 0 || !p) return;
     liveTransform(pi);
@@ -1066,7 +1178,7 @@ window.Editor = (() => {
   function hoverEraser(e) {
     const w = screenToWorld(e.clientX, e.clientY), pi = pageAt(w.y);
     if (pi < 0) { clearLive(); return; }
-    drawEraserCursor(pi, { x: w.x, y: w.y - layout[pi].y }, prefs.eraser.w / 2 / Math.min(cam.s / fitS, 1.6));
+    drawEraserCursor(pi, { x: w.x, y: w.y - layout[pi].y }, eraserRadius());
   }
 
   /* ---- lasso & selection ---- */
@@ -1109,6 +1221,7 @@ window.Editor = (() => {
       hasInk ? h('button', { onclick: () => recolorSel(prefs.pen.c) }, h('span', { class: 'cdot', style: { '--c': prefs.pen.c } }), 'Colour') : null,
       h('button', { onclick: duplicateSel }, 'Duplicate'),
       h('button', { onclick: copySel }, 'Copy'),
+      h('button', { onclick: saveSelectionAsSticker }, '⭐ Save as sticker'),
       h('button', { onclick: deleteSel }, 'Delete'),
     );
     void color;
@@ -1504,12 +1617,14 @@ window.Editor = (() => {
       requestAnimationFrame(drawPrev);
     } else if (tool === 'eraser') {
       const P = prefs.eraser;
-      const range = h('input', { type: 'range', class: 'range', min: 3, max: 60, step: 1, value: P.w });
+      const range = h('input', { type: 'range', class: 'range', min: 8, max: 100, step: 1, value: P.w });
       range.oninput = () => { P.w = +range.value; let bi = 0; P.sizes.forEach((v, i) => { if (Math.abs(v - P.w) < Math.abs(P.sizes[bi] - P.w)) bi = i; }); P.sizes[bi] = P.w; P.sizes.sort((a, b) => a - b); savePrefs(); renderDock(); };
       content = h('div', {},
-        blk('Erase', seg([['stroke', 'Whole stroke'], ['partial', 'Area (precise)']], P.mode, v => { P.mode = v; savePrefs(); })),
+        blk('Erase', seg([['stroke', 'By line'], ['partial', 'By area']], P.mode, v => { P.mode = v; savePrefs(); }),
+          h('p', { style: { margin: '8px 0 0', fontSize: '12.5px', color: 'var(--muted)' } }, 'By line removes whole strokes, stickers, text boxes and images you touch. By area erases only where the eraser passes.')),
         blk('Size', range),
-        h('button', { class: 'btn small danger', onclick: () => { Pp.close(); clearPage(currentPageIndex()); } }, 'Clear this page'));
+        blk('Highlighter only', h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', color: 'var(--muted)' } }, toggle(!!P.hlOnly, v => { P.hlOnly = v; savePrefs(); }), 'Remove highlights without touching your writing')),
+        h('button', { class: 'btn small danger', onclick: () => { Pp.close(); clearPage(currentPageIndex()); } }, 'Erase everything on this page'));
     } else if (tool === 'tape') {
       content = h('div', {}, h('h4', {}, '📼 Study tape'),
         h('p', { style: { margin: '0 0 12px', fontSize: '13px', color: 'var(--muted)' } }, 'Drag over answers, definitions or formulas to hide them. Tap the tape (pen or finger) to peek. Great for active recall.'),
@@ -1534,6 +1649,7 @@ window.Editor = (() => {
     const ref = pages[Math.min(index, pages.length) - 1] || pages[0];
     const p = newPage(nb.id, template || (ref && !ref.bg ? ref.template : nb.template || 'lined'), paper || (ref ? ref.paper : 'white'), nb.size);
     if (ref && !ref.bg) p.h = ref.h;
+    if (ref && ref.bgCustom && !template) { p.bg = ref.bg; p.bgCustom = 1; p.template = 'blank'; p.h = ref.h; }
     pages.splice(index, 0, p); relayout(); markDirty(p); metaDirty = true;
     scrollToPage(index); toast(`Page ${index + 1} added`);
     return p;
@@ -1578,8 +1694,31 @@ window.Editor = (() => {
     draw();
     const P = popover(anchor, h('div', {}, h('h4', {}, 'Template'), tpls, h('h4', {}, 'Paper'),
       seg([['white', 'White'], ['cream', 'Cream'], ['gray', 'Grey'], ['dark', 'Dark'], ['green', 'Board']], page.paper, v => { page.paper = v; markDirty(page); draw(); requestRender(); renderPagesPanel(); }),
-      h('div', { style: { marginTop: '12px' } }, h('button', { class: 'btn small', onclick: () => { pages.forEach(p => { if (!p.bg) { p.template = page.template; p.paper = page.paper; markDirty(p); } }); nb.template = page.template; nb.paper = page.paper; metaDirty = true; requestRender(); renderPagesPanel(); P.close(); toast('Applied to all pages'); } }, 'Apply to all pages'))), { pad: true });
+      h('div', { style: { marginTop: '12px' } }, h('button', { class: 'btn small', onclick: () => { pages.forEach(p => { if (!p.bg) { p.template = page.template; p.paper = page.paper; markDirty(p); } }); nb.template = page.template; nb.paper = page.paper; metaDirty = true; requestRender(); renderPagesPanel(); P.close(); toast('Applied to all pages'); } }, 'Apply to all pages'),
+        h('button', { class: 'btn small', style: { marginLeft: '6px' }, onclick: () => { P.close(); photoPaper(i); } }, '🖼 Photo as paper'),
+        page.bgCustom ? h('button', { class: 'btn small ghost', onclick: () => { page.bg = null; delete page.bgCustom; bgBitmaps.delete(page.id); markDirty(page); P.close(); requestRender(); renderPagesPanel(); } }, 'Remove photo') : null)), { pad: true });
     P.pop.style.width = '340px';
+  }
+  /* custom paper: any picture (planner page, letterhead, music sheet…) cropped to the page */
+  function photoPaper(i) {
+    const inp = h('input', { type: 'file', accept: 'image/*' });
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      try {
+        const bmp = await createImageBitmap(f), page = pages[i];
+        const cw = 1400, ch = Math.round(cw * page.h / PAGE_W), sc = Math.max(cw / bmp.width, ch / bmp.height);
+        const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cw, ch);
+        x.drawImage(bmp, (cw - bmp.width * sc) / 2, (ch - bmp.height * sc) / 2, bmp.width * sc, bmp.height * sc); bmp.close();
+        const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+        const apply = p => { p.bg = blob; p.bgCustom = 1; p.template = 'blank'; bgBitmaps.delete(p.id); markDirty(p); };
+        const others = pages.filter((p, k) => k !== i && (!p.bg || p.bgCustom));
+        apply(page);
+        if (others.length && await confirmDialog('Use on every page?', `Apply this paper to the other ${others.length} page${others.length === 1 ? '' : 's'} too?`, 'Apply to all', false)) others.forEach(apply);
+        requestRender(); renderPagesPanel(); toast('🖼 Custom paper applied');
+      } catch { toast('Couldn’t use that picture'); }
+    };
+    inp.click();
   }
   let thumbObserver = null, ppFilter = 'all';
   function togglePages() {
@@ -1685,16 +1824,22 @@ window.Editor = (() => {
     const blob = await new Promise(r => c.toBlob(r, 'image/png'));
     shareOrDownload(blob, `${safeName(title)} - page ${i + 1}.png`);
   }
+  function toggleFinger() {
+    settings.penOnly = penOnly() ? 'off' : 'on'; saveSettings(); refreshFinger();
+    toast(penOnly() ? 'Pen only — fingers scroll & zoom' : 'Finger drawing on');
+  }
   function moreMenu(anchor) {
     const cur = currentPageIndex();
     menu(anchor, [
+      { icon: 'plus', label: 'Add page', on: () => addPageMenu(anchor) },
+      innerWidth <= 520 ? { icon: 'save', label: 'Export & share', on: () => exportMenu(anchor) } : null,
+      { icon: 'image', label: penOnly() ? 'Draw with finger: off' : 'Draw with finger: on', on: toggleFinger },
+      { icon: 'full', label: ui.min ? 'Show full toolbar' : 'Minimise toolbar', on: () => setMin(!ui.min) },
+      '-',
       { emoji: '⏱️', label: settings.timer ? 'Focus timer (running)' : 'Focus timer', on: () => Focus.dialog(anchor) },
-      { emoji: '🧘', label: 'Zen mode (full screen)', on: () => setZen(true) },
       { emoji: '📼', label: 'Cover all study tape', on: () => setAllTape(true) },
       { emoji: '👀', label: 'Reveal all study tape', on: () => setAllTape(false) },
       '-',
-      innerWidth <= 520 ? { icon: 'plus', label: 'Add page', on: () => addPageMenu(anchor) } : null,
-      innerWidth <= 520 ? { icon: 'save', label: 'Export & share', on: () => exportMenu(anchor) } : null,
       { icon: 'layout', label: 'Page template & paper', on: () => changeTemplate(cur, anchor) },
       { icon: 'copy', label: 'Paste', on: paste },
       { icon: 'erase', label: 'Clear this page', on: () => clearPage(cur) },

@@ -25,6 +25,8 @@ import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -45,6 +47,8 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingPermission;
     private byte[] pendingBytes;
     private String pendingName;
+    private boolean immersive = false;   // what the app asked for
+    private boolean typing = false;      // keyboard open: show bars so the page can resize
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -173,7 +177,57 @@ public class MainActivity extends Activity {
         web.saveState(out);
     }
 
-    @Override protected void onResume() { super.onResume(); web.onResume(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); applyImmersive(); }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) applyImmersive(); // dialogs, the keyboard and app switches restore the bars; hide them again
+    }
+
+    /** True full screen on every Android version: modern insets controller on 11+, legacy flags below. */
+    private void applyImmersive() {
+        final boolean on = immersive && !typing;
+        Window w = getWindow();
+        View d = w.getDecorView();
+        if (Build.VERSION.SDK_INT >= 28) {
+            try { // draw into the camera cutout area too
+                WindowManager.LayoutParams lp = w.getAttributes();
+                Field f = lp.getClass().getField("layoutInDisplayCutoutMode");
+                f.setInt(lp, on ? (Build.VERSION.SDK_INT >= 30 ? 3 : 1) : 0);
+                w.setAttributes(lp);
+            } catch (Throwable ignored) { }
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                Window.class.getMethod("setDecorFitsSystemWindows", boolean.class).invoke(w, !on);
+                Object c = Window.class.getMethod("getInsetsController").invoke(w);
+                Class<?> type = Class.forName("android.view.WindowInsets$Type");
+                int bars = (Integer) type.getMethod("statusBars").invoke(null) | (Integer) type.getMethod("navigationBars").invoke(null);
+                Class<?> ic = Class.forName("android.view.WindowInsetsController");
+                if (on) {
+                    ic.getMethod("setSystemBarsBehavior", int.class).invoke(c, 2); // BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    ic.getMethod("hide", int.class).invoke(c, bars);
+                } else {
+                    ic.getMethod("show", int.class).invoke(c, bars);
+                }
+            } catch (Throwable t) {
+                legacyImmersive(d, on);
+            }
+        } else {
+            legacyImmersive(d, on);
+        }
+        if (on) w.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        else w.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        if (!on) web.evaluateJavascript("window.inkwellBars && window.inkwellBars()", null);
+    }
+
+    private static void legacyImmersive(View d, boolean on) {
+        d.setSystemUiVisibility(on
+            ? (View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+               | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+            : View.SYSTEM_UI_FLAG_VISIBLE);
+    }
     @Override protected void onPause() { web.onPause(); super.onPause(); }
 
     @Override
@@ -232,6 +286,7 @@ public class MainActivity extends Activity {
 
     private void applyBars(boolean dark) {
         Window w = getWindow();
+        if (immersive && !typing) return;
         int bar = dark ? Color.parseColor("#16161C") : Color.WHITE;
         w.setStatusBarColor(bar);
         w.setNavigationBarColor(dark ? Color.parseColor("#0D0D11") : Color.parseColor("#F6F6F8"));
@@ -268,18 +323,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void setImmersive(final boolean on) {
-            runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    View d = getWindow().getDecorView();
-                    if (on) {
-                        d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-                    } else {
-                        d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
-                        web.evaluateJavascript("window.inkwellBars && window.inkwellBars()", null);
-                    }
-                }
-            });
+            runOnUiThread(new Runnable() { @Override public void run() { immersive = on; applyImmersive(); } });
+        }
+
+        @JavascriptInterface
+        public void setTyping(final boolean on) {
+            runOnUiThread(new Runnable() { @Override public void run() { if (typing != on) { typing = on; applyImmersive(); } } });
         }
 
         @JavascriptInterface

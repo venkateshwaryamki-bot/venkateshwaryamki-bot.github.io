@@ -42,6 +42,8 @@ const ICON = {
   play: '<path d="M7 4v16l13-8z"/>', pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  full: '<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>',
 };
 const svg = (name, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24">${ICON[name] || ''}</svg>`;
 
@@ -56,7 +58,7 @@ function toast(msg, ms = 2200) {
 const DEFAULT_SETTINGS = {
   theme: 'system', penOnly: 'auto', sideButton: 'eraser', fingerTaps: true, stab: 0, inkV: 2,
   holdToShape: true, lastBackup: 0, subjects: [], days: [], focusDay: { d: '', m: 0 }, focusTotal: 0,
-  timer: null, sounds: true, celebrations: true, view: 'grid', onboarded: false,
+  timer: null, sounds: true, celebrations: true, view: 'grid', onboarded: false, immersive: true,
 };
 const settings = Object.assign({}, DEFAULT_SETTINGS, (() => { try { return JSON.parse(localStorage.getItem('inkwell.settings')) || {}; } catch { return {}; } })());
 if ((settings.inkV || 1) < 2) { settings.stab = 0; settings.inkV = 2; } // v3.1: accurate ink by default
@@ -78,12 +80,13 @@ const DB = {
   _p: null,
   open() {
     return this._p || (this._p = new Promise((res, rej) => {
-      const r = indexedDB.open('inkwell', 2);
+      const r = indexedDB.open('inkwell', 3);
       r.onupgradeneeded = () => {
         const d = r.result;
         if (!d.objectStoreNames.contains('notebooks')) d.createObjectStore('notebooks', { keyPath: 'id' });
         if (!d.objectStoreNames.contains('pages')) d.createObjectStore('pages', { keyPath: 'id' }).createIndex('nb', 'nb');
         if (!d.objectStoreNames.contains('audio')) d.createObjectStore('audio', { keyPath: 'id' }).createIndex('nb', 'nb');
+        if (!d.objectStoreNames.contains('stickers')) d.createObjectStore('stickers', { keyPath: 'id' });
       };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
@@ -119,6 +122,116 @@ const COVERS = [
   'linear-gradient(140deg,#334155,#64748B)', 'linear-gradient(140deg,#0F172A,#4338CA)', 'linear-gradient(140deg,#14532D,#22C55E)',
   'linear-gradient(140deg,#7C2D12,#D97706)', 'linear-gradient(140deg,#FB7185,#FDBA74)', 'linear-gradient(140deg,#67E8F9,#A78BFA)',
 ];
+/* ---------- cover designs: solid, gradient, pattern, texture, photo ---------- */
+const COVER_SOLIDS = ['#111827', '#1F2937', '#374151', '#64748B', '#0F172A', '#1E3A8A', '#1D4ED8', '#0369A1', '#0E7490', '#0F766E', '#047857', '#15803D',
+  '#4D7C0F', '#A16207', '#B45309', '#C2410C', '#B91C1C', '#BE123C', '#9D174D', '#86198F', '#6D28D9', '#4338CA', '#7C2D12', '#57534E',
+  '#F5F0E6', '#E7D8C3', '#FDE2E4', '#DCEFE7', '#DDE7F7', '#EDE4F7', '#FFF1C1', '#E5E7EB'];
+const COVER_GRADIENTS = COVERS.concat([
+  'linear-gradient(160deg,#0F2027,#203A43,#2C5364)', 'linear-gradient(140deg,#FF9A9E,#FAD0C4)', 'linear-gradient(140deg,#A1C4FD,#C2E9FB)',
+  'linear-gradient(140deg,#D4FC79,#96E6A1)', 'linear-gradient(140deg,#F6D365,#FDA085)', 'linear-gradient(140deg,#434343,#000000)',
+  'linear-gradient(140deg,#8E2DE2,#4A00E0)', 'linear-gradient(140deg,#11998E,#38EF7D)', 'linear-gradient(140deg,#FC5C7D,#6A82FB)',
+  'linear-gradient(180deg,#232526,#414345)', 'linear-gradient(140deg,#E0C3FC,#8EC5FC)', 'linear-gradient(140deg,#F093FB,#F5576C)']);
+const W8 = 'rgba(255,255,255,', B8 = 'rgba(0,0,0,';
+const COVER_PATTERNS = [
+  ['Dots', c => `radial-gradient(${W8}.28) 1.6px, transparent 1.8px) 0 0/14px 14px, ${c}`, '#1D4ED8'],
+  ['Stripes', c => `repeating-linear-gradient(45deg, ${W8}.13) 0 9px, transparent 9px 20px), ${c}`, '#0F766E'],
+  ['Grid', c => `linear-gradient(${W8}.16) 1px, transparent 1px) 0 0/16px 16px, linear-gradient(90deg, ${W8}.16) 1px, transparent 1px) 0 0/16px 16px, ${c}`, '#1F2937'],
+  ['Plaid', c => `repeating-linear-gradient(0deg, ${B8}.16) 0 10px, transparent 10px 34px), repeating-linear-gradient(90deg, ${B8}.16) 0 10px, transparent 10px 34px), repeating-linear-gradient(0deg, ${W8}.12) 0 2px, transparent 2px 17px), ${c}`, '#B91C1C'],
+  ['Checks', c => `conic-gradient(${W8}.16) 25%, transparent 0 50%, ${W8}.16) 0 75%, transparent 0) 0 0/26px 26px, ${c}`, '#6D28D9'],
+  ['Zigzag', c => `linear-gradient(135deg, ${W8}.14) 25%, transparent 25%) -11px 0/22px 22px, linear-gradient(225deg, ${W8}.14) 25%, transparent 25%) -11px 0/22px 22px, linear-gradient(315deg, ${W8}.14) 25%, transparent 25%) 0 0/22px 22px, linear-gradient(45deg, ${W8}.14) 25%, transparent 25%) 0 0/22px 22px, ${c}`, '#C2410C'],
+  ['Waves', c => `radial-gradient(circle at 50% 100%, transparent 9px, ${W8}.14) 10px, ${W8}.14) 12px, transparent 13px) 0 0/26px 14px, ${c}`, '#0369A1'],
+  ['Stars', c => `radial-gradient(${W8}.75) 1px, transparent 1.4px) 0 0/40px 40px, radial-gradient(${W8}.4) 1px, transparent 1.4px) 20px 14px/40px 40px, radial-gradient(${W8}.55) .8px, transparent 1.2px) 8px 28px/40px 40px, ${c}`, '#0F172A'],
+  ['Lines', c => `repeating-linear-gradient(0deg, ${W8}.14) 0 1px, transparent 1px 12px), ${c}`, '#4338CA'],
+  ['Diamonds', c => `linear-gradient(45deg, ${W8}.1) 25%, transparent 25% 75%, ${W8}.1) 75%) 0 0/30px 30px, linear-gradient(45deg, ${W8}.1) 25%, transparent 25% 75%, ${W8}.1) 75%) 15px 15px/30px 30px, ${c}`, '#9D174D'],
+  ['Confetti', c => `radial-gradient(#FDE047 2px, transparent 2.5px) 0 0/34px 34px, radial-gradient(#F472B6 2px, transparent 2.5px) 17px 11px/34px 34px, radial-gradient(#60A5FA 2px, transparent 2.5px) 9px 23px/34px 34px, ${c}`, '#1E293B'],
+  ['Hearts', c => `radial-gradient(circle at 40% 40%, ${W8}.2) 3px, transparent 3.5px) 0 0/24px 24px, radial-gradient(circle at 60% 40%, ${W8}.2) 3px, transparent 3.5px) 0 0/24px 24px, ${c}`, '#BE123C'],
+];
+const COVER_TEXTURES = [
+  ['Leather', `radial-gradient(120% 90% at 30% 15%, ${W8}.14), transparent 60%), radial-gradient(${B8}.18) 1px, transparent 1.2px) 0 0/4px 4px, radial-gradient(${W8}.06) 1px, transparent 1.2px) 2px 2px/4px 4px, #5B3A24`],
+  ['Navy leather', `radial-gradient(120% 90% at 30% 15%, ${W8}.12), transparent 60%), radial-gradient(${B8}.22) 1px, transparent 1.2px) 0 0/4px 4px, #1E2A44`],
+  ['Linen', `repeating-linear-gradient(0deg, ${B8}.05) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, ${B8}.05) 0 1px, transparent 1px 3px), #D9CBB3`],
+  ['Kraft', `radial-gradient(${B8}.06) 1px, transparent 1.3px) 0 0/5px 5px, radial-gradient(${W8}.1) 1px, transparent 1.3px) 2px 3px/7px 7px, #C29A6B`],
+  ['Canvas', `repeating-linear-gradient(45deg, ${W8}.05) 0 2px, transparent 2px 4px), repeating-linear-gradient(-45deg, ${B8}.05) 0 2px, transparent 2px 4px), #3F6150`],
+  ['Marble', `linear-gradient(115deg, transparent 40%, ${B8}.06) 45%, transparent 52%), linear-gradient(35deg, transparent 55%, ${B8}.05) 58%, transparent 63%), linear-gradient(165deg, transparent 20%, ${B8}.04) 24%, transparent 30%), #F3F1EE`],
+  ['Terrazzo', `radial-gradient(circle at 20% 30%, #E07A5F 0 4px, transparent 5px), radial-gradient(circle at 70% 20%, #81B29A 0 3px, transparent 4px), radial-gradient(circle at 45% 70%, #3D405B 0 3px, transparent 4px), radial-gradient(circle at 85% 65%, #F2CC8F 0 5px, transparent 6px), radial-gradient(circle at 15% 85%, #81B29A 0 3px, transparent 4px) 0 0/90px 90px, #F4F1DE`],
+  ['Denim', `repeating-linear-gradient(135deg, ${W8}.07) 0 1px, transparent 1px 4px), repeating-linear-gradient(45deg, ${B8}.12) 0 1px, transparent 1px 3px), #2F4A73`],
+  ['Velvet', `radial-gradient(130% 100% at 20% 0%, ${W8}.18), transparent 55%), radial-gradient(130% 100% at 100% 100%, ${B8}.35), transparent 60%), #6B1E3B`],
+  ['Cork', `radial-gradient(${B8}.12) 1.2px, transparent 1.6px) 0 0/6px 6px, radial-gradient(#8B5E34 1px, transparent 1.6px) 3px 2px/9px 9px, #C69C6D`],
+];
+const COVER_LOOKS = [['label', 'Label'], ['band', 'Band'], ['minimal', 'Title'], ['peek', 'Page preview']];
+const COVER_ICONS = ['', '📘', '📗', '📕', '📙', '✏️', '🧪', '🧬', '⚛️', '🧮', '📐', '💻', '🎨', '🎵', '🌍', '📜', '💼', '🧠', '⭐', '🌸', '☕', '🗓️', '💡', '❤️'];
+function lightBg(css) { // is the cover's base colour light? (then cover text is dark)
+  const m = String(css || '').match(/#([0-9a-f]{6})\s*$/i); if (!m) return false;
+  const v = parseInt(m[1], 16), r = v >> 16 & 255, g = v >> 8 & 255, b = v & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62;
+}
+function coverEl(nb, opts = {}) {
+  const look = nb.look || 'peek', s = subjectById(nb.folder), light = lightBg(nb.cover || '');
+  const kids = [h('div', { class: 'spine' })];
+  if (look === 'peek') {
+    kids.push(h('div', { class: 'label' }, s ? `${s.emoji} ${s.name}` : '✦ Notebook'));
+    if (!nb.lock) kids.push(h('div', { class: 'sheet', style: nb.thumb ? { backgroundImage: `url(${nb.thumb})` } : { background: (PAPERS[nb.paper] || PAPERS.white).bg } }));
+  } else if (look === 'label') {
+    kids.push(h('div', { class: 'plate' }, nb.icon ? h('div', { class: 'ic' }, nb.icon) : null, h('div', { class: 'pt' }, nb.title || 'Untitled'), s ? h('div', { class: 'ps' }, s.name) : null));
+  } else if (look === 'band') {
+    kids.push(h('div', { class: 'band' }, nb.icon ? h('span', { class: 'ic' }, nb.icon) : null, h('span', { class: 'pt' }, nb.title || 'Untitled')));
+  } else {
+    kids.push(h('div', { class: 'mini' + (light ? ' dark' : '') }, nb.icon ? h('div', { class: 'ic' }, nb.icon) : null, h('div', { class: 'pt' }, nb.title || 'Untitled')));
+  }
+  if (nb.lock) kids.push(h('div', { class: 'lockmark', html: '<svg class="i" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>' }));
+  return h(opts.tag || 'div', { class: 'cover look-' + look, style: { '--cc': nb.cover }, onclick: opts.onclick }, ...kids, ...(opts.extra || []));
+}
+async function photoCover() {
+  return new Promise(res => {
+    const inp = h('input', { type: 'file', accept: 'image/*' });
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return res(null);
+      try {
+        const bmp = await createImageBitmap(f), W0 = 540, H0 = 700, sc = Math.max(W0 / bmp.width, H0 / bmp.height);
+        const c = h('canvas', { width: W0, height: H0 }), x = c.getContext('2d');
+        x.drawImage(bmp, (W0 - bmp.width * sc) / 2, (H0 - bmp.height * sc) / 2, bmp.width * sc, bmp.height * sc); bmp.close();
+        res(`url("${c.toDataURL('image/jpeg', 0.82)}") center/cover no-repeat`);
+      } catch { toast('Couldn’t use that photo'); res(null); }
+    };
+    inp.click();
+  });
+}
+/* the cover designer used by "New notebook" and "Change cover" */
+function coverDesigner(st, onChange) {
+  let tab = COVER_SOLIDS.includes(st.cover) ? 'solid' : COVER_GRADIENTS.includes(st.cover) ? 'grad' : /url\(/.test(st.cover) ? 'photo' : COVER_TEXTURES.some(t => t[1] === st.cover) ? 'tex' : COVER_PATTERNS.some(p => st.cover.includes(p[2])) ? 'pat' : 'grad';
+  let patBase = '#1D4ED8';
+  const wrap = h('div', { class: 'cdz' });
+  const preview = h('div', { class: 'cdz-prev' });
+  const opts = h('div', {});
+  const set = patch => { Object.assign(st, patch); onChange && onChange(); draw(); };
+  const sw = (css, on, title) => h('button', { class: 'cov' + (on ? ' on' : ''), style: { '--c': css }, title: title || '', 'aria-label': title || 'Cover', onclick: () => set({ cover: css }) });
+  const draw = () => {
+    preview.innerHTML = ''; preview.append(coverEl({ ...st, title: st.title || 'Untitled', look: st.look }));
+    opts.innerHTML = '';
+    const tabs = seg([['solid', 'Colours'], ['grad', 'Gradients'], ['pat', 'Patterns'], ['tex', 'Textures'], ['photo', 'Photo']], tab, v => { tab = v; draw(); });
+    const grid = h('div', { class: 'opts cdz-grid' });
+    if (tab === 'solid') COVER_SOLIDS.forEach(c => grid.append(sw(c, st.cover === c)));
+    if (tab === 'grad') COVER_GRADIENTS.forEach(c => grid.append(sw(c, st.cover === c)));
+    if (tab === 'tex') COVER_TEXTURES.forEach(([n, c]) => grid.append(sw(c, st.cover === c, n)));
+    if (tab === 'pat') {
+      COVER_PATTERNS.forEach(([n, f, d]) => { const css = f(patBase === '#1D4ED8' ? d : patBase); grid.append(sw(css, st.cover === css, n)); });
+      const bases = h('div', { class: 'opts', style: { marginTop: '8px' } }, h('small', { style: { color: 'var(--muted)', alignSelf: 'center', marginRight: '4px' } }, 'Pattern colour'));
+      ['#1D4ED8', '#0F766E', '#B91C1C', '#6D28D9', '#C2410C', '#0F172A', '#BE123C', '#A16207'].forEach(c => bases.append(h('button', { class: 'dotc' + (patBase === c ? ' on' : ''), style: { '--c': c }, onclick: () => { patBase = c; draw(); } })));
+      opts.append(tabs, grid, bases);
+    }
+    if (tab === 'photo') {
+      grid.append(h('button', { class: 'btn small primary', onclick: async () => { const css = await photoCover(); if (css) set({ cover: css }); } }, 'Choose a photo…'),
+        h('small', { style: { color: 'var(--muted)', alignSelf: 'center' } }, 'Any picture from your gallery becomes the cover.'));
+    }
+    if (tab !== 'pat') opts.append(tabs, grid);
+    opts.append(
+      h('div', { class: 'cdz-row' }, h('span', {}, 'Layout'), seg(COVER_LOOKS, st.look, v => set({ look: v }))),
+      st.look !== 'peek' ? h('div', { class: 'cdz-row' }, h('span', {}, 'Icon'), h('div', { class: 'opts cdz-icons' }, COVER_ICONS.map(ic => h('button', { class: 'emo-btn' + ((st.icon || '') === ic ? ' on' : ''), onclick: () => set({ icon: ic }) }, ic || '∅')))) : null);
+  };
+  wrap.append(preview, opts); draw();
+  return { el: wrap, redraw: draw };
+}
+
 const SUBJECT_EMOJI = ['📘', '📗', '📕', '📙', '🧪', '🧬', '⚛️', '🧮', '📐', '💻', '🎨', '🎵', '🌍', '📜', '💼', '🧠', '✍️', '⭐', '🏛️', '🩺', '⚖️', '📊', '🗣️', '🌱'];
 const SUBJECT_COLORS = ['#E0E7FF', '#FCE7F3', '#DCFCE7', '#FEF3C7', '#CFFAFE', '#EDE9FE', '#FFE4E6', '#E2E8F0'];
 const subjectById = id => settings.subjects.find(s => s.id === id);
@@ -127,10 +240,10 @@ const isPdf = nb => !!(nb && nb.pdf);
 function newPage(nbId, template, paper, size) {
   return { id: uid(), nb: nbId, template: template || 'lined', paper: paper || 'white', h: PAGE_SIZES[size] || PAGE_SIZES.a4, bg: null, items: [] };
 }
-async function createNotebook({ title, cover, template, paper, size, folder }) {
+async function createNotebook({ title, cover, template, paper, size, folder, look, icon }) {
   const id = uid(), now = Date.now();
   const p = newPage(id, template, paper, size);
-  const nb = { id, title: title || 'Untitled', cover: cover || COVERS[0], template, paper, size, folder: folder || null, created: now, updated: now, pageIds: [p.id], fav: false, trashed: 0, thumb: null, text: '', recs: 0 };
+  const nb = { id, title: title || 'Untitled', cover: cover || COVERS[0], template, paper, size, folder: folder || null, created: now, updated: now, pageIds: [p.id], fav: false, trashed: 0, thumb: null, text: '', recs: 0, look: look || 'label', icon: icon || '' };
   await DB.put('pages', p); await DB.put('notebooks', nb);
   return nb;
 }
@@ -145,6 +258,29 @@ const fmtTime = s => { s = Math.max(0, Math.floor(s)); const m = Math.floor(s / 
 const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
 const dataURLToBlob = async u => (await fetch(u)).blob();
 const NATIVE = window.InkwellAndroid || null;
+/* Full screen: in the Android app the system bars stay hidden on every screen (Settings → Full screen).
+   The editor's ⛶ button additionally hides the app's own header. */
+let editorWantsFull = false;
+function syncImmersive() {
+  const want = (NATIVE ? settings.immersive !== false : false) || editorWantsFull;
+  try { NATIVE?.setImmersive(want); } catch {}
+  if (!NATIVE) {
+    try {
+      if (want && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      if (!want && document.fullscreenElement && !webFullPinned) document.exitFullscreen?.();
+    } catch {}
+  }
+}
+let webFullPinned = false; // web: library full-screen button
+function toggleWebFullscreen() {
+  try {
+    if (document.fullscreenElement) { webFullPinned = false; document.exitFullscreen(); }
+    else { webFullPinned = true; document.documentElement.requestFullscreen?.().catch(() => toast('Full screen isn’t allowed here')); }
+  } catch {}
+}
+// keyboard open → show the bars so the page can resize above it, then hide them again
+document.addEventListener('focusin', e => { if (NATIVE && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !/range|checkbox|color/.test(e.target.type)) try { NATIVE.setTyping(true); } catch {} });
+document.addEventListener('focusout', e => { if (NATIVE && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) setTimeout(() => { if (!/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) try { NATIVE.setTyping(false); } catch {} }, 120); });
 function download(blob, name) {
   if (NATIVE) { // Android app: hand the file to the system "Save to…" dialog
     blobToDataURL(blob).then(u => NATIVE.saveFile(u.slice(u.indexOf(',') + 1), name, blob.type || 'application/octet-stream'));
@@ -357,8 +493,10 @@ async function deleteSubject(s) {
 /* ---------- new notebook dialog ---------- */
 function newNotebookDialog(defaults = {}) {
   const cur = Library.filter.startsWith('s:') ? Library.filter.slice(2) : null;
-  const st = { title: '', cover: COVERS[Math.floor(Math.random() * COVERS.length)], template: 'lined', paper: 'white', size: 'a4', folder: cur, ...defaults };
+  const st = { title: '', cover: COVERS[Math.floor(Math.random() * COVERS.length)], look: 'label', icon: '', template: 'lined', paper: 'white', size: 'a4', folder: cur, ...defaults };
   const title = h('input', { class: 'input', placeholder: 'Untitled notebook', value: st.title });
+  const designer = coverDesigner(st);
+  title.addEventListener('input', () => { st.title = title.value; designer.redraw(); });
   const tpls = h('div', { class: 'opts' });
   const drawTpls = () => {
     tpls.innerHTML = '';
@@ -369,7 +507,7 @@ function newNotebookDialog(defaults = {}) {
   const body = h('div', {},
     h('label', { class: 'field' }, h('span', {}, 'Title'), title),
     settings.subjects.length ? h('label', { class: 'field' }, h('span', {}, 'Subject'), subj) : null,
-    h('div', { class: 'field' }, h('span', {}, 'Cover'), pickerRow(COVERS, st.cover, (c, on) => h('button', { class: 'cov' + (on ? ' on' : ''), style: { '--c': c }, 'aria-label': 'Cover' }), c => { st.cover = c; })),
+    h('div', { class: 'field' }, h('span', {}, 'Cover'), designer.el),
     h('div', { class: 'field' }, h('span', {}, 'Paper template'), tpls),
     h('div', { class: 'field' }, h('span', {}, 'Paper colour'), seg([['white', 'White'], ['cream', 'Cream'], ['gray', 'Grey'], ['dark', 'Dark'], ['green', 'Board']], st.paper, v => { st.paper = v; drawTpls(); })),
     h('div', { class: 'field' }, h('span', {}, 'Page size'), seg([['a4', 'A4'], ['letter', 'Letter'], ['square', 'Square'], ['wide', '16:9']], st.size, v => { st.size = v; })),
@@ -401,6 +539,8 @@ function settingsDialog() {
       toggle(settings.fingerTaps, v => { settings.fingerTaps = v; saveSettings(); })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Ink smoothing'), h('small', {}, 'Off (left) = ink exactly follows your pen. Move right to smooth shaky lines.')),
       h('input', { type: 'range', class: 'range', min: 0, max: 0.6, step: 0.05, value: settings.stab, style: { maxWidth: '160px' }, oninput: e => { settings.stab = +e.target.value; saveSettings(); } })),
+    NATIVE ? h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Full screen'), h('small', {}, 'Hide Android’s status and navigation bars on every screen. Swipe from the edge to see them briefly.')),
+      toggle(settings.immersive !== false, v => { settings.immersive = v; saveSettings(); syncImmersive(); })) : null,
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Theme'), h('small', {}, 'Follow your tablet, or force light or dark.')),
       seg([['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], settings.theme, v => { settings.theme = v; saveSettings(); applyTheme(); })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Celebrations & sounds'), h('small', {}, 'Confetti and a chime for streaks and finished focus sessions.')),
@@ -413,8 +553,8 @@ function settingsDialog() {
   const rows = h('div', {},
     sec('Stylus & writing', all[0], all[1], all[2], all[4]),
     sec('Gestures', all[3]),
-    sec('Appearance', all[5], all[6]),
-    sec('Data & help', ...all.slice(7)));
+    sec('Appearance', all[5], all[6], all[7]),
+    sec('Data & help', ...all.slice(8)));
   modal('Settings', rows, [{ label: 'Done', cls: 'primary' }], 'Tune Inkwell for your stylus and the way you write.');
   navigator.storage?.estimate?.().then(e => {
     const el = $('#st-usage'); if (el) el.textContent = `Using ${(e.usage / 1048576).toFixed(1)} MB on this device. Back up regularly.`;
@@ -603,17 +743,20 @@ const Library = {
           h('button', { class: 'btn glass', onclick: e => Focus.dialog(e.currentTarget), html: svg('timer') + 'Focus' }),
           h('button', { class: 'btn glass hide-sm', onclick: () => $('#f-pdf').click(), html: svg('pdf') + 'Import PDF' }))),
       last ? h('button', { class: 'cont', onclick: () => openNotebook(last.id) },
-        h('div', { class: 'thumb', style: { '--cc': last.cover, ...(last.thumb ? { backgroundImage: `url(${last.thumb})` } : {}) } }),
+        h('div', { class: 'thumb', style: { '--cc': last.cover, ...(last.thumb && !last.lock ? { backgroundImage: `url(${last.thumb})` } : { background: last.cover }) } }),
         h('div', { style: { minWidth: 0 } }, h('small', {}, 'Continue writing'), h('b', {}, last.title),
           h('span', {}, `${sub ? sub.emoji + ' ' + sub.name + ' · ' : ''}${fmtDate(last.updated)}`)),
         h('span', { class: 'go', html: svg('arrow') }))
         : h('div', { class: 'cont-empty' }, h('b', {}, 'Welcome to Inkwell ✍️'), 'Create a notebook or pick a quick-start template below. Everything stays private on this device.'));
     const stats = $('#stats'); stats.innerHTML = '';
-    [['🔥', `${st} day${st === 1 ? '' : 's'}`, 'Writing streak', 'rgba(249,115,22,.13)', '#EA580C'],
-      ['📓', String(act.length), 'Notebooks', 'rgba(99,102,241,.13)', '#6366F1'],
-      ['📄', String(pagesN), 'Pages', 'rgba(16,185,129,.13)', '#059669'],
-      ['⏱️', `${focusTodayMin()} min`, 'Focused today', 'rgba(236,72,153,.13)', '#DB2777']].forEach(([ic, v, l, t, ti]) =>
-      stats.append(h('div', { class: 'stat' }, h('span', { class: 'si', style: { '--tint': t, '--tint-ink': ti } }, ic), h('div', {}, h('b', {}, v), h('span', {}, l)))));
+    const SI = {
+      flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+      book: ICON.book, page: ICON.open, timer: ICON.timer };
+    [['flame', `${st} day${st === 1 ? '' : 's'}`, 'Writing streak', 'rgba(249,115,22,.12)', '#EA580C'],
+      ['book', String(act.length), 'Notebooks', 'rgba(99,102,241,.12)', '#6366F1'],
+      ['page', String(pagesN), 'Pages', 'rgba(16,185,129,.12)', '#059669'],
+      ['timer', `${focusTodayMin()} min`, 'Focused today', 'rgba(236,72,153,.12)', '#DB2777']].forEach(([ic, v, l, t, ti]) =>
+      stats.append(h('div', { class: 'stat' }, h('span', { class: 'si', style: { '--tint': t, '--tint-ink': ti }, html: `<svg class="i" viewBox="0 0 24 24">${SI[ic]}</svg>` }), h('div', {}, h('b', {}, v), h('span', {}, l)))));
     const quick = $('#quick'); quick.innerHTML = '';
     const row = h('div', { class: 'quick-row' });
     QUICK.forEach(q => {
@@ -659,7 +802,7 @@ const Library = {
     const subj = f.startsWith('s:') ? subjectById(f.slice(2)) : null;
     $('#lib-heading').textContent = q ? `Results for “${this.q}”` : f === 'fav' ? '⭐ Favourites' : f === 'pdf' ? '📄 PDFs' : f === 'trash' ? '🗑️ Trash' : subj ? `${subj.emoji} ${subj.name}` : 'All notebooks';
     let items = this.list.filter(n => f === 'trash' ? n.trashed : !n.trashed && (f !== 'fav' || n.fav) && (f !== 'pdf' || isPdf(n)) && (!subj || n.folder === subj.id));
-    if (q) items = this.list.filter(n => !n.trashed && ((n.title || '').toLowerCase().includes(q) || (n.text || '').toLowerCase().includes(q) || (subjectById(n.folder)?.name || '').toLowerCase().includes(q)));
+    if (q) items = this.list.filter(n => !n.trashed && ((n.title || '').toLowerCase().includes(q) || (!n.lock && (n.text || '').toLowerCase().includes(q)) || (subjectById(n.folder)?.name || '').toLowerCase().includes(q)));
     items.sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title) : (b[sort] || 0) - (a[sort] || 0));
     $('#lib-count').textContent = items.length; $('#lib-count').hidden = !items.length;
     $('#hero').hidden = $('#stats').hidden = $('#quick').hidden = !!q || f === 'trash';
@@ -699,12 +842,10 @@ const Library = {
   card(nb) {
     const more = h('button', { class: 'more', 'aria-label': 'Notebook options', html: svg('dots') });
     const s = subjectById(nb.folder);
-    const cover = h('button', { class: 'cover', style: { '--cc': nb.cover }, onclick: () => nb.trashed ? toast('Restore it from Trash to open') : openNotebook(nb.id) },
-      h('div', { class: 'spine' }),
-      h('div', { class: 'label' }, s ? `${s.emoji} ${s.name}` : '✦ Notebook'),
-      h('div', { class: 'sheet', style: nb.thumb ? { backgroundImage: `url(${nb.thumb})` } : { background: (PAPERS[nb.paper] || PAPERS.white).bg } }),
+    void s;
+    const cover = coverEl(nb, { tag: 'button', onclick: () => nb.trashed ? toast('Restore it from Trash to open') : openNotebook(nb.id), extra: [
       nb.fav ? h('div', { class: 'fav', html: svg('star') }) : null,
-      h('div', { class: 'badges' }, nb.recs ? h('span', { class: 'badge rec' }, `🎙 ${nb.recs}`) : null, isPdf(nb) ? h('span', { class: 'badge' }, 'PDF') : null, h('span', { class: 'badge' }, `${nb.pageIds.length} page${nb.pageIds.length === 1 ? '' : 's'}`)));
+      h('div', { class: 'badges' }, nb.recs ? h('span', { class: 'badge rec' }, `🎙 ${nb.recs}`) : null, isPdf(nb) ? h('span', { class: 'badge' }, 'PDF') : null, h('span', { class: 'badge' }, `${nb.pageIds.length} page${nb.pageIds.length === 1 ? '' : 's'}`))].filter(Boolean) });
     const card = h('div', { class: 'card' }, cover,
       h('div', { class: 'card-meta' }, h('div', { class: 'tt' }, h('div', { class: 'card-title' }, nb.title), h('div', { class: 'card-date' }, fmtDate(nb.updated))), more));
     more.onclick = () => this.menuFor(nb, more);
@@ -732,7 +873,8 @@ const Library = {
         { icon: 'edit', label: 'Rename', on: async () => { const t = await promptDialog('Rename notebook', nb.title); if (t) { nb.title = t; await DB.put('notebooks', nb); this.render(); } } },
         { icon: 'star', label: nb.fav ? 'Remove from favourites' : 'Favourite', on: async () => { nb.fav = !nb.fav; await DB.put('notebooks', nb); this.render(); } },
         { icon: 'folder', label: 'Move to subject', on: () => moveDialog(nb, more) },
-        { icon: 'palette', label: 'Change cover', on: () => coverDialog(nb) },
+        { icon: 'palette', label: 'Design cover', on: () => coverDialog(nb) },
+        { icon: 'lock', label: nb.lock ? 'Remove lock' : 'Lock with PIN', on: () => lockDialog(nb) },
         { icon: 'copy', label: 'Duplicate', on: () => duplicateNotebook(nb) },
         { icon: 'save', label: 'Back up this notebook', on: () => backupNotebooks([nb], safeName(nb.title) + '.inkwell') },
         '-',
@@ -758,7 +900,10 @@ function moveDialog(nb, anchor) {
   ]);
 }
 function coverDialog(nb) {
-  const m = modal('Choose a cover', pickerRow(COVERS, nb.cover, (c, on) => h('button', { class: 'cov' + (on ? ' on' : ''), style: { '--c': c } }), async c => { nb.cover = c; await DB.put('notebooks', nb); Library.render(); m.close(); }), [{ label: 'Close' }]);
+  const st = { cover: nb.cover, look: nb.look || 'peek', icon: nb.icon || '', title: nb.title, folder: nb.folder, paper: nb.paper, thumb: nb.thumb };
+  const d = coverDesigner(st);
+  modal('Design cover', d.el, [{ label: 'Cancel' }, { label: 'Save cover', cls: 'primary', on: async () => { Object.assign(nb, { cover: st.cover, look: st.look, icon: st.icon }); await DB.put('notebooks', nb); Library.render(); toast('Cover updated'); } }],
+    'Pick a colour, gradient, pattern, texture or your own photo, then a layout.');
 }
 async function deleteForever(nb, quiet) {
   await DB.delMany('pages', nb.pageIds);
@@ -812,12 +957,56 @@ window.inkwellBack = () => {
 };
 window.inkwellToast = msg => toast(msg, 2600);
 
+/* ---------- notebook lock (PIN) ---------- */
+async function pinHash(pin, salt) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('inkwell:' + salt + ':' + pin));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+const unlocked = new Set();
+function pinDialog(title, sub) {
+  return new Promise(res => {
+    const inp = h('input', { class: 'input pin', type: 'password', inputmode: 'numeric', maxlength: 8, placeholder: '• • • •', autocomplete: 'off' });
+    let done = false;
+    const finish = v => { if (done) return; done = true; res(v); };
+    const m = modal(title, h('div', {}, inp), [{ label: 'Cancel', on: () => finish(null) }, { label: 'OK', cls: 'primary', on: () => finish(inp.value.trim()) }], sub);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { finish(inp.value.trim()); m.close(); } });
+    setTimeout(() => inp.focus(), 40);
+  });
+}
+async function lockDialog(nb) {
+  if (nb.lock) {
+    const pin = await pinDialog('Remove lock', 'Enter the PIN for this notebook.');
+    if (pin == null) return;
+    if (await pinHash(pin, nb.id) !== nb.lock) return toast('Wrong PIN');
+    delete nb.lock; await DB.put('notebooks', nb); Library.render(); toast('Lock removed');
+    return;
+  }
+  const a = await pinDialog('Lock with PIN', 'Choose a 4–8 digit PIN. Locked notebooks hide their pages and need the PIN to open.');
+  if (a == null) return;
+  if (!/^\d{4,8}$/.test(a)) return toast('Use 4 to 8 digits');
+  const b = await pinDialog('Confirm PIN', 'Enter the same PIN again.');
+  if (b !== a) return toast('PINs didn’t match');
+  nb.lock = await pinHash(a, nb.id); if ((nb.look || 'peek') === 'peek') nb.look = 'label';
+  await DB.put('notebooks', nb); Library.render(); toast('🔒 Notebook locked. Don’t forget your PIN!');
+}
+async function ensureUnlocked(id) {
+  const nb = await DB.get('notebooks', id);
+  if (!nb || !nb.lock || unlocked.has(id)) return true;
+  for (let tries = 0; tries < 3; tries++) {
+    const pin = await pinDialog(`🔒 ${nb.title}`, tries ? 'Wrong PIN, try again.' : 'This notebook is locked. Enter its PIN.');
+    if (pin == null) return false;
+    if (await pinHash(pin, id) === nb.lock) { unlocked.add(id); return true; }
+  }
+  toast('Wrong PIN'); return false;
+}
+
 /* ---------- routing ---------- */
 function openNotebook(id) { location.hash = '#/nb/' + id; }
 async function route() {
   closeOverlays();
   const m = location.hash.match(/^#\/nb\/(.+)$/);
   if (m) {
+    if (!(await ensureUnlocked(m[1]))) { location.replace('#/'); return; }
     const ok = await window.Editor.open(m[1]);
     if (ok) { $('#library').hidden = true; $('#editor').hidden = false; try { NATIVE?.keepScreenOn(true); } catch {} return; }
     location.replace('#/');
@@ -838,6 +1027,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('.side-foot').prepend(h('div', { class: 'storage', id: 'storage' }));
   $('#btn-settings').onclick = settingsDialog;
   $('#btn-settings2').onclick = settingsDialog;
+  $('#btn-full').onclick = () => NATIVE ? (settings.immersive = settings.immersive === false, saveSettings(), syncImmersive(), toast(settings.immersive ? 'Full screen on' : 'Full screen off')) : toggleWebFullscreen();
   $('#btn-import').onclick = e => menu(e.currentTarget, [
     { icon: 'pdf', label: 'PDF to annotate', on: () => $('#f-pdf').click() },
     { icon: 'restore', label: 'Restore a backup (.inkwell)', on: () => $('#f-backup').click() },
@@ -854,6 +1044,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (settings.timer) Focus.run();
   window.addEventListener('hashchange', route);
   route();
+  syncImmersive();
   persistStorage();
   if (!settings.onboarded && !location.hash.startsWith('#/nb/')) setTimeout(onboarding, 350);
   if (NATIVE) document.documentElement.classList.add('native');
