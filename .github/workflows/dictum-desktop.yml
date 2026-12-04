@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: dictum-desktop-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 defaults:
   run:
@@ -104,6 +104,8 @@ jobs:
 
   release:
     needs: build
+    # Publish whatever built successfully, so one slow or failing platform doesn't hold back the others.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
