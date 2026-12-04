@@ -1,3 +1,7 @@
 build/
+build-aab/
+tools/
 *.keystore
 *.jks
+*.aab
+*.apks

@@ -111,6 +111,9 @@ window.Editor = (() => {
     $('#pl-speed').onclick = e => { if (!player) return; const r = { 1: 1.5, 1.5: 2, 2: 0.75, 0.75: 1 }[player.audio.playbackRate] || 1; player.audio.playbackRate = r; e.currentTarget.textContent = r + '×'; };
     initUI();
     initScrub();
+    // focusing a text box near the bottom makes browsers scroll the (overflow-hidden) editor frame,
+    // pushing the header and toolbar off screen; the frame must never scroll
+    for (const el of [$('#editor'), stage]) el.addEventListener('scroll', () => { if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } });
     $('.tool[data-action="image"]').onclick = () => $('#f-image').click();
     $('#f-image').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) insertImage(f); };
     $('#ed-back').onclick = () => { location.hash = '#/'; };
@@ -981,8 +984,9 @@ window.Editor = (() => {
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   }
   function setFull(on) {
+    if (on && !ui.full) { ui.prevMin = ui.min; ui.min = true; } // full screen starts with the compact toolbar
+    if (!on && ui.full) ui.min = !!ui.prevMin;                 // …and leaving it restores what you had
     ui.full = on;
-    if (on) { ui.min = true; } // full screen starts with the compact toolbar
     saveUI(); applyUI();
     editorWantsFull = on; syncImmersive();
     toast(on ? 'Full screen — tap ⤢ on the mini toolbar to exit' : 'Exited full screen', 1800);

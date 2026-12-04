@@ -652,3 +652,5 @@ a.btn { text-decoration: none; }
 .logo { box-shadow: 0 0 0 1px var(--line-2); }
 .recent-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1000px) { .recent-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.findbar { z-index: 8; }

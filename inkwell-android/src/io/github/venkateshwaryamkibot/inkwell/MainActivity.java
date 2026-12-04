@@ -10,6 +10,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.util.Base64;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -26,7 +27,9 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -65,6 +68,16 @@ public class MainActivity extends Activity {
             @Override public boolean onLongClick(View v) { return true; }
         });
         setContentView(web);
+        // Android 15+ draws apps edge to edge. When the system bars (or the keyboard) are visible,
+        // pad the page so nothing sits underneath them; in full screen use every pixel.
+        web.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
+                if (immersive && !typing) v.setPadding(0, 0, 0, 0);
+                else v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
+                return in;
+            }
+        });
+        registerPredictiveBack();
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -220,6 +233,33 @@ public class MainActivity extends Activity {
         if (on) w.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         else w.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if (!on) web.evaluateJavascript("window.inkwellBars && window.inkwellBars()", null);
+        web.requestApplyInsets();
+    }
+
+    /** Android 13+ back handling (required when targeting Android 16, where onBackPressed is no longer called). */
+    private void registerPredictiveBack() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        try {
+            Object dispatcher = Activity.class.getMethod("getOnBackInvokedDispatcher").invoke(this);
+            final Class<?> cb = Class.forName("android.window.OnBackInvokedCallback");
+            Object callback = Proxy.newProxyInstance(cb.getClassLoader(), new Class<?>[]{cb}, new InvocationHandler() {
+                @Override public Object invoke(Object proxy, Method m, Object[] args) {
+                    String n = m.getName();
+                    if ("onBackInvoked".equals(n)) { handleBack(); return null; }
+                    if ("hashCode".equals(n)) return System.identityHashCode(proxy);
+                    if ("equals".equals(n)) return proxy == args[0];
+                    if ("toString".equals(n)) return "InkwellBack";
+                    return null;
+                }
+            });
+            dispatcher.getClass().getMethod("registerOnBackInvokedCallback", int.class, cb).invoke(dispatcher, 0, callback);
+        } catch (Throwable ignored) { }
+    }
+
+    private void handleBack() {
+        web.evaluateJavascript("(window.inkwellBack && window.inkwellBack()) ? 1 : 0", new ValueCallback<String>() {
+            @Override public void onReceiveValue(String v) { if (!"1".equals(v)) finish(); }
+        });
     }
 
     private static void legacyImmersive(View d, boolean on) {
@@ -297,6 +337,12 @@ public class MainActivity extends Activity {
             if (dark) flags &= ~0x10 /* SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR */; else flags |= 0x10 /* SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR */;
         }
         w.getDecorView().setSystemUiVisibility(flags);
+        if (Build.VERSION.SDK_INT >= 30) {
+            try { // APPEARANCE_LIGHT_STATUS_BARS = 8, APPEARANCE_LIGHT_NAVIGATION_BARS = 16
+                Object c = Window.class.getMethod("getInsetsController").invoke(w);
+                Class.forName("android.view.WindowInsetsController").getMethod("setSystemBarsAppearance", int.class, int.class).invoke(c, dark ? 0 : 24, 24);
+            } catch (Throwable ignored) { }
+        }
     }
 
     /** Methods callable from JavaScript as window.InkwellAndroid.* */

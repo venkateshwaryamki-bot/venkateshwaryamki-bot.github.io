@@ -557,6 +557,7 @@ function settingsDialog() {
       h('div', { class: 'opts' }, h('button', { class: 'btn small primary', onclick: () => backupAll() }, 'Back up all'), h('button', { class: 'btn small', onclick: () => $('#f-backup').click() }, 'Restore'))),
   ];
   if (!NATIVE) all.push(h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Android app'), h('small', {}, 'Install Inkwell as a native app (APK) on your tablet.')), h('a', { class: 'btn small', href: 'Inkwell.apk', download: 'Inkwell.apk' }, 'Download APK')));
+  all.push(h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Privacy'), h('small', {}, 'No accounts, no ads, no tracking. Your notes never leave this device.')), h('a', { class: 'btn small', href: 'https://venkateshwaryamki-bot.github.io/inkwell/privacy.html', target: '_blank', rel: 'noopener' }, 'Privacy policy')));
   all.push(h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Welcome tour'), h('small', {}, 'See the quick introduction again.')), h('button', { class: 'btn small', onclick: () => { closeOverlays(); onboarding(); } }, 'Show tour')));
   const rows = h('div', {},
     sec('Stylus & writing', all[0], all[1], all[2], all[4]),
