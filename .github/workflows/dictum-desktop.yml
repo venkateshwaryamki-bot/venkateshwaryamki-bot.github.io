@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: dictum-desktop-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 defaults:
   run:
@@ -102,20 +102,11 @@ jobs:
             dictum/desktop-app/dist/*.AppImage
             dictum/desktop-app/dist/*.deb
 
-  release:
-    needs: build
-    # Publish whatever built successfully, so one slow or failing platform doesn't hold back the others.
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: installers
-          merge-multiple: true
+      # Each platform publishes its own installer as soon as it passes, so a slow one never holds back the others.
       - name: Read version
         id: v
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: dictum-desktop-v${{ steps.v.outputs.version }}
@@ -123,7 +114,11 @@ jobs:
           name: Dictum ${{ steps.v.outputs.version }} for Windows, Mac and Linux
           make_latest: true
           overwrite_files: true
-          files: installers/*
+          files: |
+            dictum/desktop-app/dist/*.exe
+            dictum/desktop-app/dist/*.dmg
+            dictum/desktop-app/dist/*.AppImage
+            dictum/desktop-app/dist/*.deb
           body: |
             Talk instead of typing, in any app. Hold a key, speak, let go: your words are typed where your cursor is.
 
