@@ -42,6 +42,17 @@ grameen/
 └── Tests/SimHarness/               headless dotnet test of the simulation (2-year run)
 ```
 
+## 0. Quick test on a phone: `Grameen.apk`
+`grameen/Grameen.apk` is an installable Android build (Android 7+, landscape) of a **web port** of this prototype: the same simulation rules re-written in JavaScript (`web/src/sim.js`) with a Three.js 3D world, wrapped in a WebView (`android/`). It needs no Unity and no internet.
+
+- Install: copy the APK to the phone, open it, and allow "Install unknown apps" for your file manager or browser.
+- Controls: left thumb = joystick, drag the right side = look, pinch = zoom. The action buttons are bottom right. **FARM** opens the office screens and **MAP** offers fast travel. The phone's back button closes panels.
+- Saves: an autosave happens at every sleep or new day and when you leave the app, plus slots 1–3.
+- Rebuild: `cd grameen/android && KS_PASS=... ./build.sh`. This runs `web/build.sh` (esbuild + three) and then aapt/javac/d8/zipalign/apksigner, without Gradle.
+- Play in a browser: open `web/dist/index.html`.
+
+Differences from the Unity build: workers are simulated but not drawn, building collisions are simplified, and there is no audio yet.
+
 ---
 
 ## 1. Requirements

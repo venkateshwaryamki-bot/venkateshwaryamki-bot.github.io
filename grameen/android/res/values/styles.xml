@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="grameen_bg">#FF1B140C</color>
+    <color name="grameen_icon_bg">#FF2E7D32</color>
+    <style name="GrameenTheme" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/grameen_bg</item>
+        <item name="android:colorBackground">@color/grameen_bg</item>
+        <item name="android:statusBarColor">@color/grameen_bg</item>
+        <item name="android:navigationBarColor">@color/grameen_bg</item>
+        <item name="android:colorAccent">#FFFFD166</item>
+    </style>
+</resources>

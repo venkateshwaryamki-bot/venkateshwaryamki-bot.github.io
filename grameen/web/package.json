@@ -1,0 +1,9 @@
+{
+  "name": "grameen-web",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "GRAMEEN web/Android prototype (Three.js port of the Unity M1 build)",
+  "scripts": { "build": "./build.sh" },
+  "devDependencies": { "esbuild": "^0.28.2", "three": "0.187.0" }
+}
