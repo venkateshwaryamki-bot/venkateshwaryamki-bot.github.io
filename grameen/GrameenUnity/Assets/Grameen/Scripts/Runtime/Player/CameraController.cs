@@ -150,5 +150,14 @@ namespace Grameen
         }
 
         public Vector3 AerialFocus { get { return aerialFocus; } }
+
+        /// <summary>Switches to the aerial camera centred on a world position (used by "Show on map").</summary>
+        public void FocusAerial(Vector3 p, float height = 45f)
+        {
+            if (Mode == CameraMode.Vehicle) return;
+            Mode = CameraMode.Aerial;
+            aerialFocus = p;
+            aerialHeight = height;
+        }
     }
 }

@@ -222,7 +222,7 @@ namespace Grameen.Simulation
         public float fuelCapacity = 55f;
         public float condition = 82f;
         public float engineHours = 1840f;
-        public float posX = 18f, posY = 0.6f, posZ = -14f, rotY = 90f;
+        public float posX = 21f, posY = 0.7f, posZ = -5f, rotY = 0f;
         public string hitched = "";  // implement id
     }
 
