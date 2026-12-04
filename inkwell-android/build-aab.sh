@@ -6,7 +6,7 @@
 # Downloads (once) Google's official aapt2 and bundletool into ./tools.
 #
 # Usage:  KEYSTORE=/path/inkwell-release.keystore KS_PASS=... ./build-aab.sh
-# Output: ../Inkwell.aab   (upload this file in Play Console)
+# Output: ../Inkwell.aab   (upload this file in Play Console; set AAB_OUT to change)
 #
 # The keystore you sign with becomes your Play "upload key". Keep it safe.
 set -euo pipefail
@@ -16,7 +16,7 @@ ANDROID_JAR=${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar
 KEYSTORE=${KEYSTORE:-inkwell-release.keystore}
 KS_PASS=${KS_PASS:?set KS_PASS to the keystore password}
 KS_ALIAS=${KS_ALIAS:-inkwell}
-OUT=${OUT:-../Inkwell.aab}
+AAB_OUT=${AAB_OUT:-../Inkwell.aab}
 BT_V=${BT_V:-1.18.3}
 AAPT2_V=${AAPT2_V:-9.5.3-16666295}
 M=https://dl.google.com/dl/android/maven2/com/android/tools/build
@@ -53,7 +53,7 @@ fi
 AAPT2="$T/aapt2"; [ -f "$T/aapt2.exe" ] && AAPT2="$T/aapt2.exe"
 
 # 1. Web assets + compiled code (reuses the APK build; also refreshes ../inkwell/Inkwell.apk)
-KEYSTORE="$KEYSTORE" KS_PASS="$KS_PASS" KS_ALIAS="$KS_ALIAS" ./build.sh
+env -u OUT KEYSTORE="$KEYSTORE" KS_PASS="$KS_PASS" KS_ALIAS="$KS_ALIAS" ./build.sh
 
 # 2. Resources and manifest in the protobuf format that app bundles use
 rm -rf "$B" && mkdir -p "$B/base/manifest" "$B/base/dex"
@@ -69,14 +69,14 @@ mv "$B/unz/resources.pb" "$B/base/"
 [ -d "$B/unz/assets" ] && mv "$B/unz/assets" "$B/base/"
 cp build/classes.dex "$B/base/dex/classes.dex"
 (cd "$B/base" && zip -q -r ../base.zip .)
-rm -f "$OUT"
-BT build-bundle --modules="$B/base.zip" --output="$OUT"
+rm -f "$AAB_OUT"
+BT build-bundle --modules="$B/base.zip" --output="$AAB_OUT"
 
 # 4. Sign with your upload key and check it
 jarsigner -keystore "$KEYSTORE" -storepass "$KS_PASS" -keypass "$KS_PASS" \
-  -sigalg SHA256withRSA -digestalg SHA-256 "$OUT" "$KS_ALIAS" >/dev/null
-BT validate --bundle="$OUT" >/dev/null
-echo "Built $OUT ($(du -h "$OUT" | cut -f1)) — upload it in Play Console → Test and release."
+  -sigalg SHA256withRSA -digestalg SHA-256 "$AAB_OUT" "$KS_ALIAS" >/dev/null
+BT validate --bundle="$AAB_OUT" >/dev/null
+echo "Built $AAB_OUT ($(du -h "$AAB_OUT" | cut -f1)) — upload it in Play Console → Test and release."
 # Optional: test the bundle on a connected device
-#   (bundletool via the BT helper above) build-apks --bundle="$OUT" --output=inkwell.apks --ks="$KEYSTORE" --ks-pass=pass:$KS_PASS --ks-key-alias=$KS_ALIAS --aapt2=tools/aapt2
+#   (bundletool via the BT helper above) build-apks --bundle="$AAB_OUT" --output=inkwell.apks --ks="$KEYSTORE" --ks-pass=pass:$KS_PASS --ks-key-alias=$KS_ALIAS --aapt2=tools/aapt2
 #   (bundletool) install-apks --apks=inkwell.apks
