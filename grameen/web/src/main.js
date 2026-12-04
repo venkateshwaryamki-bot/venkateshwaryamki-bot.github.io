@@ -9,7 +9,7 @@ const { ITEMS, CROPS, TOOLS, MACHINES, fmtMoney: rs, clamp } = G;
 const $ = s => document.querySelector(s);
 const st = () => G.S;
 const SAVE_KEY = i => `grameen_slot${i}`;
-const settings = Object.assign({ quality: 1, speed: 1, ui: 1, musicVol: 0.55, sfxVol: 0.8, music: true, sens: 1 }, JSON.parse(localStorage.getItem('grameen_settings') || '{}'));
+const settings = Object.assign({ quality: 1, speed: 1, ui: 1, musicVol: 0.55, sfxVol: 0.8, music: true, sfx: true, sens: 1, tctl: 'wheel' }, JSON.parse(localStorage.getItem('grameen_settings') || '{}'));
 const saveSettings = () => localStorage.setItem('grameen_settings', JSON.stringify(settings));
 
 let mode = 'menu', panel = null, dialog = null, driving = false, camMode = 0;
@@ -20,10 +20,12 @@ const people = { villagers: [], workers: [], family: null };
 
 /* ================================================================== boot */
 document.documentElement.style.setProperty('--ui', settings.ui);
-Object.assign(audioSettings, { musicVol: settings.musicVol, sfxVol: settings.sfxVol, on: settings.music });
+const audioCfg = () => ({ musicVol: settings.musicVol, sfxVol: settings.sfx ? settings.sfxVol : 0, music: settings.music, on: settings.music });
+function syncAudio() { Object.assign(audioSettings, audioCfg()); applyVolumes(); saveSettings(); }
+Object.assign(audioSettings, audioCfg());
 G.ui.notify = (t, lvl) => { if (mode === 'play') toast(t, lvl); };
 G.ui.money = a => { if (mode !== 'play') return; const el = document.createElement('div'); el.className = 'money ' + (a >= 0 ? 'up' : 'down'); el.textContent = (a >= 0 ? '+₹' : '−₹') + rs(Math.abs(a)); $('#hud').appendChild(el); setTimeout(() => el.remove(), 1800); if (a > 0) sfx.coin(); };
-const firstGesture = () => { initAudio(settings); resumeAudio(); };
+const firstGesture = () => { initAudio(audioCfg()); resumeAudio(); };
 window.addEventListener('pointerdown', firstGesture, { capture: true });
 window.addEventListener('keydown', firstGesture, { capture: true });
 showMenu();
@@ -58,7 +60,7 @@ function onResize() { W.camera.aspect = innerWidth / innerHeight; W.camera.updat
 
 /* ================================================================== main menu */
 function showMenu() {
-  mode = 'menu'; $('#hud').classList.add('hidden'); $('#controls').classList.add('hidden'); $('#toolbar').classList.add('hidden'); $('#work').classList.add('hidden');
+  mode = 'menu'; $('#drivepad').classList.add('hidden'); document.body.classList.remove('wheelpad'); $('#hud').classList.add('hidden'); $('#controls').classList.add('hidden'); $('#toolbar').classList.add('hidden'); $('#work').classList.add('hidden');
   const slots = [0, 1, 2, 3].map(i => { const r = localStorage.getItem(SAVE_KEY(i)); if (!r) return null; try { const s = JSON.parse(r); return { i, name: s.name, date: G.fmtDate(Math.floor(s.min / 1440)), cash: s.cash }; } catch { return null; } }).filter(Boolean);
   $('#menu').classList.remove('hidden');
   $('#menu').innerHTML = `<div class="title"><h1>GRAMEEN</h1><h2>The Farm Life Simulator</h2><p class="te">గ్రామీణ్ – వ్యవసాయ జీవితం</p><p class="tag">Build Your Land. Grow Your Legacy.</p></div>
@@ -69,6 +71,8 @@ function showMenu() {
     <button class="big primary" data-act="new">Start new farm</button>
     <h3>Graphics</h3>
     <div class="row">${['Low', 'Medium', 'High'].map((q, i) => `<button class="${settings.quality === i ? 'on' : ''}" data-act="quality:${i}">${q}</button>`).join('')}</div>
+    <h3>Music & sound</h3>
+    <div class="row"><button class="${settings.music ? 'on' : ''}" data-act="audio:music">🎵 Music ${settings.music ? 'ON' : 'OFF'}</button><button class="${settings.sfx ? 'on' : ''}" data-act="audio:sfx">🔊 Sounds ${settings.sfx ? 'ON' : 'OFF'}</button></div>
     <p class="small">Low = fastest, no shadows. High = shadows from every tree. Music: Telangana folk-style flute and dappu, played live.</p>
   </div>`;
 }
@@ -96,7 +100,7 @@ function loop() {
     if (W.focus) { if (camMode === 0) W.focus.value.set(focus.x, driving ? 1.2 : 0.4, focus.z); else W.focus.value.copy(W.camera.position); }
     const raining = G.rainThisHour(Math.floor(G.hourF())) > 0;
     const dayF = updateEnvironment(dt, focus, raining, W.camera.position);
-    W.roof.visible = !(inHouse(W.player.position) && camMode !== 2 && !driving);
+    W.inside = inHouse(W.player.position) && !driving; W.roof.visible = !(W.inside && camMode !== 2); if (!dialog) W.tvOn = false;
     audioTick(dayF, raining);
   } else if (W.renderer) {
     const a = t / 25; W.camera.position.set(60 + Math.cos(a) * 150, 55, 40 + Math.sin(a) * 150); W.camera.lookAt(60, 0, 40);
@@ -121,6 +125,9 @@ function updateValves() {
 const WALLS = [
   [-12.2, 7.8, -1.2, 8.2], [1.2, 7.8, 12.2, 8.2], [-12.2, -8.2, -7.2, -7.8], [-4.8, -8.2, -1.2, -7.8], [1.2, -8.2, 12.2, -7.8],
   [-12.2, -8.2, -11.8, 8.2], [11.8, -8.2, 12.2, 0.8], [11.8, 3.2, 12.2, 8.2], [-27.2, -6.2, -16.8, -5.8], [-27.2, 5.8, -16.8, 6.2], [-27.2, -6.2, -26.8, 6.2],
+  [-12, -0.1, -6.5, 0.1], [-4.5, -0.1, -2.9, 0.1], [-3.12, 0, -2.88, 8], [4.88, -8, 5.12, -2], // inner walls
+  [-10.6, 4, -8.4, 7], [-10.2, 0.1, -8.8, 0.8], [-2.1, -6.1, -1.1, -3.5], [4.3, -5.9, 5, -3.7], [-2.9, 5.8, -2.3, 7.2], // bed, almirah, sofa, TV, pooja
+  [5.2, 6.9, 12, 8], [7.6, 2.9, 9.2, 3.9], [10.9, 0.7, 11.7, 1.6], [8.7, -2.65, 10.3, -1.9], [11.2, -6.4, 11.8, -4.6], // kitchen, dining, rice bags, desk, shelf
 ];
 function blocked(x, z) { for (const w of WALLS) if (x > w[0] - 0.3 && x < w[2] + 0.3 && z > w[1] - 0.3 && z < w[3] + 0.3) return true; return false; }
 function joyInput() {
@@ -150,14 +157,54 @@ function movePlayer(dt, t) {
 
 /* ================================================================== tractor & implements */
 let tSpeed = 0;
+const drv = { steer: 0, gas: false, brake: false, cruise: false, cruiseV: 0, wheelId: null, a0: 0, s0: 0 };
+function renderDrivePad() {
+  const on = mode === 'play' && driving && camMode !== 2 && settings.tctl === 'wheel';
+  document.body.classList.toggle('wheelpad', on);
+  $('#drivepad').classList.toggle('hidden', !on); if (!on) return;
+  const T = st().tractor, impl = T.hitch && T.hitch !== 'trailer';
+  $('#lowerbtn').classList.toggle('hidden', !impl); $('#lowerbtn').classList.toggle('on', !!T.lowered);
+  $('#lowerbtn').innerHTML = impl ? (T.lowered ? `⬆ Raise<small>${MACHINES[T.hitch].name.split(' ')[0]}</small>` : `⬇ Lower<small>${MACHINES[T.hitch].name.split(' ')[0]}</small>`) : '';
+  $('#cruisebtn').classList.toggle('on', drv.cruise);
+}
+function wheelAngle(e) { const r = $('#wheel').getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); }
+function setupDrivePad() {
+  const wh = $('#wheel');
+  wh.addEventListener('pointerdown', e => { e.stopPropagation(); drv.wheelId = e.pointerId; drv.a0 = wheelAngle(e); drv.s0 = drv.steer; try { wh.setPointerCapture(e.pointerId); } catch { /* */ } });
+  wh.addEventListener('pointermove', e => { if (e.pointerId !== drv.wheelId) return; let d = wheelAngle(e) - drv.a0; d = Math.atan2(Math.sin(d), Math.cos(d)); drv.steer = clamp(drv.s0 + d / (Math.PI * 0.75), -1, 1); if (Math.abs(d) > 1.2) { drv.a0 = wheelAngle(e); drv.s0 = drv.steer; } });
+  const up = e => { if (e.pointerId === drv.wheelId) drv.wheelId = null; };
+  wh.addEventListener('pointerup', up); wh.addEventListener('pointercancel', up);
+  for (const el of document.querySelectorAll('[data-pedal]')) {
+    const k = el.dataset.pedal, set = v => { drv[k] = v; el.classList.toggle('on', v); };
+    el.addEventListener('pointerdown', e => { e.preventDefault(); set(true); try { el.setPointerCapture(e.pointerId); } catch { /* */ } });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => set(false));
+  }
+}
+setupDrivePad();
+if (location.hash === '#debug') window.__g = { G, W, drv, keys, runAction: a => runAction(a) };
 function driveTractor(dt) {
   const T = st().tractor;
   let [steer, thr] = joyInput();
   const max = T.lowered && T.hitch ? MACHINES[T.hitch].speed : T.hitch === 'trailer' ? 7 : 8.5;
-  if (T.fuel <= 0) thr = 0;
-  tSpeed += (thr * max - tSpeed) * Math.min(1, dt * (Math.abs(thr) > 0.05 ? 1.2 : 2.5));
-  if (keys.Space) tSpeed *= 0.85;
-  T.ry -= steer * dt * 0.9 * clamp(tSpeed / 3, -1, 1);
+  const kb = keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight;
+  if (settings.tctl === 'wheel' && !kb) {
+    // steering wheel self-centres when you let go
+    if (drv.wheelId === null) drv.steer *= Math.exp(-dt * 2.5);
+    steer = drv.steer;
+    if (T.fuel <= 0) { drv.gas = false; drv.cruise = false; }
+    if (drv.brake) { drv.cruise = false; if (tSpeed > 0.3) tSpeed = Math.max(0, tSpeed - dt * 7); else tSpeed += (-0.45 * max - tSpeed) * Math.min(1, dt * 1.2); }
+    else if (drv.gas) { tSpeed += (max - tSpeed) * Math.min(1, dt * 0.9); if (drv.cruise) drv.cruiseV = tSpeed; }
+    else if (drv.cruise) tSpeed += (Math.min(drv.cruiseV, max) - tSpeed) * Math.min(1, dt * 1.5);
+    else tSpeed *= Math.exp(-dt * 0.9);
+  } else {
+    if (T.fuel <= 0) thr = 0;
+    tSpeed += (thr * max - tSpeed) * Math.min(1, dt * (Math.abs(thr) > 0.05 ? 1.2 : 2.5));
+    if (keys.Space) tSpeed *= 0.85;
+  }
+  // bicycle model: tighter turns at full lock, no turning when standing still
+  T.ry -= (tSpeed * Math.tan(steer * 0.62)) / 2.4 * dt;
+  for (const p of W.tractor.userData.steer) p.rotation.y = -steer * 0.55;
+  if (settings.tctl === 'wheel') { const wEl = $('#wheel'); if (wEl) wEl.style.transform = `rotate(${steer * 135}deg)`; }
   const nx = T.x + Math.sin(T.ry) * tSpeed * dt, nz = T.z + Math.cos(T.ry) * tSpeed * dt;
   if (!blocked(nx, nz)) { T.x = clamp(nx, -340, 620); T.z = clamp(nz, -330, 330); } else tSpeed = 0;
   placeTractor();
@@ -238,6 +285,10 @@ function updateCamera(dt) {
   // never put the camera inside or above another building: pull it in towards the player
   for (let i = 0; i < 12; i++) { const r = roofAt(tx, tz); if (!r || r === under || ty > r.y + 6) break; d *= 0.8; [tx, ty, tz] = camAt(d); }
   if (under) ty = Math.min(ty, under.y - 0.5);
+  if (inHouse(f) && !driving) { // stay inside the walls
+    const k = Math.min(1, ...[[tx, f.x, -11.5, 11.5], [tz, f.z, -7.5, 7.5]].map(([c, o, lo, hi]) => (c < lo ? (lo - o) / (c - o) : c > hi ? (hi - o) / (c - o) : 1)));
+    if (k < 1) { tx = f.x + (tx - f.x) * k; tz = f.z + (tz - f.z) * k; ty = Math.min(ty, 2.6); }
+  }
   W.camera.position.lerp(new THREE.Vector3(tx, ty, tz), Math.min(1, dt * 8));
   W.camera.lookAt(f.x, 1.4, f.z);
 }
@@ -258,7 +309,7 @@ const touchLayer = () => $('#touch');
 function pdown(e) {
   if (mode !== 'play' || panel || dialog) return;
   const x = e.clientX, y = e.clientY;
-  if (camMode !== 2 && x < innerWidth * 0.4 && joy.id === null) { joy.id = e.pointerId; joy.ox = x; joy.oy = y; joy.x = joy.y = 0; showJoy(x, y, 0, 0); }
+  if (camMode !== 2 && x < innerWidth * 0.4 && joy.id === null && !(driving && settings.tctl === 'wheel')) { joy.id = e.pointerId; joy.ox = x; joy.oy = y; joy.x = joy.y = 0; showJoy(x, y, 0, 0); }
   else if (look.id === null) { look.id = e.pointerId; look.x = x; look.y = y; look.sx = x; look.sy = y; look.t = performance.now(); }
   else { pinch.d = Math.hypot(x - look.x, y - look.y); pinch.id = e.pointerId; }
   try { touchLayer().setPointerCapture(e.pointerId); } catch { /* synthetic */ }
@@ -283,7 +334,7 @@ function showJoy(x, y, kx, ky) { const j = $('#joy'); j.style.display = 'block';
 touchLayer().addEventListener('pointerdown', pdown); touchLayer().addEventListener('pointermove', pmove);
 touchLayer().addEventListener('pointerup', pup); touchLayer().addEventListener('pointercancel', pup);
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; e.preventDefault(); sfx.click(); runAction(b.dataset.act, b); });
-document.addEventListener('input', e => { const k = e.target.dataset.set; if (!k) return; settings[k] = +e.target.value; Object.assign(audioSettings, { musicVol: settings.musicVol, sfxVol: settings.sfxVol }); applyVolumes(); saveSettings(); });
+document.addEventListener('input', e => { const k = e.target.dataset.set; if (!k) return; settings[k] = +e.target.value; syncAudio(); });
 window.grameenBack = back;
 function back() {
   if (mode !== 'play') return false;
@@ -430,15 +481,19 @@ function actionsFor(t) {
   }
   if (t.kind === 'family') return [A('talk', '💬 Talk to Sujatha', 'primary'), A('askmeal', '🍛 Ask for a meal')];
   if (t.kind === 'tractor') {
-    if (driving) { const a = [A('exit', 'Get out')]; if (P.tractor.hitch && P.tractor.hitch !== 'trailer') a.unshift(A('lower', P.tractor.lowered ? `Raise ${MACHINES[P.tractor.hitch].name.split(' ')[0]}` : `Lower ${MACHINES[P.tractor.hitch].name.split(' ')[0]} – start work`, 'primary')); return a; }
+    if (driving) { const a = [A('exit', 'Get out')]; if (P.tractor.hitch && P.tractor.hitch !== 'trailer' && settings.tctl !== 'wheel') a.unshift(A('lower', P.tractor.lowered ? `Raise ${MACHINES[P.tractor.hitch].name.split(' ')[0]}` : `Lower ${MACHINES[P.tractor.hitch].name.split(' ')[0]} – start work`, 'primary')); return a; }
     return [A('drive', '🚜 Drive tractor', 'primary'), A('tinfo', 'Tractor info')];
   }
   const id = t.id, near = (x, z, r = 14) => Math.hypot(W.tractor.position.x - x, W.tractor.position.z - z) < r;
-  const withDrive = a => (driving ? [...a, A('exit', 'Get out'), ...(P.tractor.hitch && P.tractor.hitch !== 'trailer' ? [A('lower', P.tractor.lowered ? 'Raise implement' : 'Lower implement')] : [])] : a);
+  const withDrive = a => (driving ? [...a, A('exit', 'Get out'), ...(P.tractor.hitch && P.tractor.hitch !== 'trailer' && settings.tctl !== 'wheel' ? [A('lower', P.tractor.lowered ? 'Raise implement' : 'Lower implement')] : [])] : a);
   if (id === 'bed') return [A('sleep', 'Sleep till 6 AM (save)', 'primary'), A('nap', 'Nap 2 hours')];
   if (id === 'stove') return [A('cook', 'Cook a meal (1 groceries)', 'primary')];
   if (id === 'wardrobe') return [A('dlg:wardrobe', 'Change clothes', 'primary')];
   if (id === 'computer') return [A('panel:overview', 'Open farm office', 'primary')];
+  if (id === 'tv') return [A('tv', '📺 Watch Rythu news (30 min)', 'primary')];
+  if (id === 'pooja') return [A('pooja', P.poojaDay === G.day() ? '🪔 Deepam is lit' : '🪔 Light the deepam', 'primary')];
+  if (id === 'swing') return [A('swing', '😌 Sit on the uyyala (30 min)', 'primary')];
+  if (id === 'fridge') return [A('fridge', '🥛 Drink buttermilk', 'primary')];
   if (id === 'tap_house' || id.startsWith('cistern_')) return [A('fillcan', `🪣 Fill water can (${c.water.toFixed(0)}/15 L)`, 'primary')];
   if (id === 'cattle') return [A('milk', P.milked === G.day() ? 'Already milked today' : '🥛 Milk the buffalo', 'primary'), A('feed', '🌾 Feed fodder')];
   if (id === 'store') {
@@ -571,7 +626,16 @@ function runAction(act) {
     case 'housepaint': { if (P.custom.walls === +arg) return; if (!G.spend(9000, 'Household', 'House painting')) return toast('!Painting the house costs ₹9,000.', 2); P.custom.walls = +arg; applyCustom(); toast('The painters finished – the house looks new!', 1); renderPanel(); return; }
     case 'signname': { const v = ($('#signin').value || P.name).trim().slice(0, 24); P.custom.sign = v; applyCustom(); toast('New farm name board painted.', 1); renderPanel(); return; }
     case 'solar': if (P.upgrades.solar) return; if (!G.spend(185000, 'General', 'Solar pump panels (after PM-KUSUM subsidy)')) return toast('!Need ₹1,85,000 (after subsidy).', 2); P.upgrades.solar = true; toast('Solar panels installed: your pumps run 9 AM–4 PM even in power cuts.', 1); renderPanel(); return;
-    case 'audio': settings.music = !settings.music; audioSettings.on = settings.music; applyVolumes(); saveSettings(); renderPanel(); return;
+    case 'audio':
+      if (arg === 'music') settings.music = !settings.music; else if (arg === 'sfx') settings.sfx = !settings.sfx;
+      else { if (settings.music && settings.sfx) settings.music = false; else if (settings.sfx) settings.sfx = false; else { settings.music = settings.sfx = true; } toast(settings.music ? 'Music and sounds on.' : settings.sfx ? 'Music off – sounds on.' : 'All sound off.', 0); }
+      syncAudio(); if (mode === 'menu') showMenu(); else { renderPanel(); renderHud(); } return;
+    case 'tctl': settings.tctl = settings.tctl === 'wheel' ? 'joy' : 'wheel'; saveSettings(); renderDrivePad(); renderPanel(); toast(settings.tctl === 'wheel' ? 'Tractor: steering wheel and pedals.' : 'Tractor: joystick.', 0); return;
+    case 'cruise': drv.cruise = !drv.cruise; drv.cruiseV = Math.abs(tSpeed) > 0.5 ? tSpeed : (st().tractor.lowered && st().tractor.hitch ? MACHINES[st().tractor.hitch].speed : 4); renderDrivePad(); return;
+    case 'tv': W.tvOn = true; G.advanceMinutes(30); P.player.energy = Math.min(100, P.player.energy + 3); openDialog('T-News Telangana · Rythu programme', tvHtml()); return;
+    case 'pooja': if (P.poojaDay === G.day()) return toast('The deepam is already burning today.', 0); startWork('Lighting the deepam and praying', 2.5, 'hands', 10, 0, () => { P.poojaDay = G.day(); P.player.energy = Math.min(100, P.player.energy + 6); sfx.pick(); return 'You lit the deepam. A calm start – energy +6.'; }); return;
+    case 'swing': W.swing.userData.push = true; startWork('Resting on the uyyala', 3, 'idle', 30, 0, () => { P.player.energy = Math.min(100, P.player.energy + 12); return 'Rested on the swing for half an hour. Energy +12.'; }); return;
+    case 'fridge': if (G.inv('milk') >= 0.5) { G.invTake('milk', 0.5); P.player.food = Math.min(100, P.player.food + 12); P.player.energy = Math.min(100, P.player.energy + 5); toast('Cold majjiga (buttermilk) with curry leaves and ginger. Food +12.', 1); } else { P.player.energy = Math.min(100, P.player.energy + 2); toast('Only cold water – milk the buffalo for buttermilk.', 0); } G.advanceMinutes(5); renderHud(); return;
     case 'sens': settings.sens = clamp(+(settings.sens + +arg).toFixed(1), 0.4, 2.5); saveSettings(); renderPanel(); return;
     case 'save': saveTo(+arg); renderPanel(); return;
     case 'loadslot': startGame(false, '', +arg); return;
@@ -582,6 +646,7 @@ function runAction(act) {
 }
 function toggleDrive() {
   const T = st().tractor;
+  Object.assign(drv, { steer: 0, gas: false, brake: false, cruise: false });
   if (driving) { driving = false; tSpeed = 0; T.lowered = false; placeTractor(); W.player.position.set(T.x - Math.cos(T.ry) * 2, 0, T.z + Math.sin(T.ry) * 2); }
   else { if (Math.hypot(W.tractor.position.x - W.player.position.x, W.tractor.position.z - W.player.position.z) > 4) return toast('Walk up to the tractor first.', 0); driving = true; work = null; $('#work').classList.add('hidden'); cam.yaw = T.ry + Math.PI; placeTractor(); sfx.switch(); }
   target = null; renderUI();
@@ -721,7 +786,7 @@ function toast(text, lvl = 0) {
   while ($('#toasts').children.length > 4) $('#toasts').lastChild.remove();
   setTimeout(() => el.classList.add('fade'), 4200); setTimeout(() => el.remove(), 5000);
 }
-function renderUI() { renderHud(); renderActions(); renderToolbar(); }
+function renderUI() { renderHud(); renderActions(); renderToolbar(); renderDrivePad(); }
 function renderHud() {
   if (mode !== 'play') return; const P = st(), w = P.weather;
   let left = `<div class="clock">${G.fmtTime(P.min)}</div><div class="date">${G.fmtDate(G.day())} · ${G.seasonOf(G.month())}</div>
@@ -730,7 +795,7 @@ function renderHud() {
   $('#hud-left').innerHTML = left;
   $('#hud-mid').innerHTML = `<div class="cash">₹${rs(P.cash)}</div><div class="stats">Energy ${bar(P.player.energy, 100, P.player.energy < 25 ? 'low' : '')} Food ${bar(P.player.food, 100, P.player.food < 25 ? 'low' : '')}</div>`;
   $('#hud-right').innerHTML = `<div class="speed">${[1, 5, 20].map(s => `<button class="${settings.speed === s ? 'on' : ''}" data-act="speed:${s}">${s}×</button>`).join('')}</div>
-   <button data-act="cam">${camMode === 1 ? '1st' : '3rd'}</button><button data-act="map" class="${camMode === 2 ? 'on' : ''}">MAP</button><button class="farm" data-act="farm">FARM</button>`;
+   <button data-act="audio:cycle" title="Music / sound">${settings.music ? '🔊' : settings.sfx ? '🔉' : '🔇'}</button><button data-act="cam" title="Camera">${camMode === 1 ? '👁' : '🎥'}</button><button data-act="map" class="${camMode === 2 ? 'on' : ''}">MAP</button><button class="farm" data-act="farm">FARM</button>`;
 }
 function renderActions() {
   if (mode !== 'play') return;
@@ -835,6 +900,13 @@ function adviceHtml() {
   tips.push('<b>Schemes:</b> Rythu Bharosa pays ₹6,000/acre each season on 15 Jun and 15 Dec. Solar pumps under PM-KUSUM are subsidised (FARM ▸ Customize).');
   return tips.map(x => `<p>${x}</p>`).join('');
 }
+function tvHtml() {
+  const fc = G.forecast(5), ids = ['mosambi_a', 'ffb', 'maize', 'paddy', 'groundnut', 'cotton', 'tomato', 'milk'].filter(i => ITEMS[i]);
+  const tips = ['Agriculture officers advise soil testing before Vanakalam sowing – free at the Rythu Vedika.', 'Oil palm growers: deliver FFB within 24 hours of cutting to get the full TS Oilfed price.', 'Citrus psylla is active on new flush – inspect mosambi leaves and spray if needed.', 'Rythu Bharosa instalments are credited on 15 June and 15 December.', 'Drip irrigation saves up to 40% water – check your laterals for blocked emitters.', 'Farmers are advised to keep harvested paddy covered – rain is likely this week.'];
+  return `<div class="grid"><div><b>Weather (IMD Hyderabad)</b><br>${fc.map(w => `${G.fmtDate(w.day).slice(0, 10)}: ${w.cond}, ${w.tMin.toFixed(0)}–${w.tMax.toFixed(0)}°C${w.rain > 1 ? `, rain ${w.rain.toFixed(0)} mm` : ''}`).join('<br>')}</div>
+  <div><b>Market prices today</b><br>${ids.map(id => `${ITEMS[id].name}: ₹${G.priceOf(id).toFixed(1)}/${ITEMS[id].unit}`).join('<br>')}</div></div>
+  <p><b>Rythu news:</b> ${tips[G.day() % tips.length]}</p><p class="small">Watching took 30 minutes.</p>`;
+}
 function helpHtml() { return `<ul><li><b>Tools:</b> choose a tool on the bottom bar; actions that use it turn green. Fill bags at the store, the can at taps, cisterns or the canal.</li><li><b>Trees:</b> pick mosambi by hand, cut palm bunches with the pole, weed basins with the hoe, pour water, apply fertilizer, spray.</li><li><b>Irrigation:</b> start the motor at the pump house; open or close valves by hand at the wheels in the field (green = open); set daily timers on the starter panel.</li><li><b>Fields:</b> 64 patches each. Dig (hoe) or plough (cultivator/rotavator), sow (seed bag/drill), open the canal gate, top-dress, cut with the sickle or harvester.</li><li><b>Selling:</b> load the trailer at the store, drive to the village. FFB and milk spoil fast.</li><li><b>Jobs:</b> the Rythu Vedika board pays for ploughing or harvesting neighbours' fields.</li><li><b>You:</b> eat (stove, or ask Sujatha), sleep, have chai. Tired farmers move slowly.</li><li>1×/5×/20× speed up time. Keyboard: WASD, E act, F drive, R lower, M map, 1–9 tools.</li></ul>`; }
 
 function openDialog(title, html) { dialog = { title }; $('#dialog').innerHTML = `<div class="dlg"><div class="dh"><b>${esc(title)}</b><button data-act="closedlg">✕</button></div><div class="db">${html}</div></div>`; $('#dialog').classList.remove('hidden'); }
@@ -894,9 +966,12 @@ function renderPanel() {
   } else if (panel === 'system') {
     const slot = i => { const r = localStorage.getItem(SAVE_KEY(i)); if (!r) return 'empty'; try { const s = JSON.parse(r); return `${esc(s.name)} – ${G.fmtDate(Math.floor(s.min / 1440))}`; } catch { return '?'; } };
     body = `<h3>Save / Load</h3>${[1, 2, 3].map(i => `<div class="row">Slot ${i}: ${slot(i)} <button data-act="save:${i}">Save</button>${localStorage.getItem(SAVE_KEY(i)) ? `<button data-act="loadslot:${i}">Load</button>` : ''}</div>`).join('')}<div class="row">Autosave: ${slot(0)} <button data-act="loadslot:0">Load</button></div>
-    <h3>Sound</h3><div class="row"><button class="${settings.music ? 'on' : ''}" data-act="audio">Music ${settings.music ? 'ON' : 'OFF'}</button> Music <input type="range" min="0" max="1" step="0.05" value="${settings.musicVol}" data-set="musicVol"> Effects <input type="range" min="0" max="1" step="0.05" value="${settings.sfxVol}" data-set="sfxVol"></div>
+    <h3>Music & sound</h3><div class="row"><button class="${settings.music ? 'on' : ''}" data-act="audio:music">🎵 Music ${settings.music ? 'ON' : 'OFF'}</button> volume <input type="range" min="0" max="1" step="0.05" value="${settings.musicVol}" data-set="musicVol"></div>
+    <div class="row"><button class="${settings.sfx ? 'on' : ''}" data-act="audio:sfx">🔊 Sounds ${settings.sfx ? 'ON' : 'OFF'}</button> volume <input type="range" min="0" max="1" step="0.05" value="${settings.sfxVol}" data-set="sfxVol"></div>
+    <p class="small">The 🔊 button at the top of the screen also switches music and sounds: all on → music off → everything off.</p>
     <p class="small">Your own songs: put day.mp3, evening.mp3 and night.mp3 in a "music" folder next to the game's index.html and they replace the generated folk tune.</p>
     <h3>Controls & display</h3><div class="row">Look sensitivity <button data-act="sens:-0.2">−</button> ${settings.sens.toFixed(1)} <button data-act="sens:0.2">+</button></div>
+    <div class="row">Tractor controls <button data-act="tctl">${settings.tctl === 'wheel' ? 'Steering wheel + pedals' : 'Joystick'}</button></div>
     <div class="row">Interface size <button data-act="uisize:-0.1">−</button> ${Math.round(settings.ui * 100)}% <button data-act="uisize:0.1">+</button></div>
     <div class="row">Graphics ${['Low', 'Medium', 'High'].map((q, i) => `<button class="${settings.quality === i ? 'on' : ''}" data-act="quality:${i}">${q}</button>`).join('')}</div>
     <div class="row"><button data-act="quit">Save & quit to menu</button></div>`;

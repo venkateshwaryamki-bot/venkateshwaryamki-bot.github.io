@@ -64,6 +64,15 @@ grameen/
 - **Customize.** Change clothes and towel or turban at the wardrobe or in FARM ▸ Customize. You can also repaint the tractor (showroom workshop) and the house, paint your farm name board, and buy solar pump panels.
 - **Sound.** A generated Telangana folk tune plays (Mohanam flute, drone, dappu and dolak), and it changes with the time of day and for Bathukamma in October. There are also sound effects and ambience: engine, pump, rain, birds, crickets and cattle.
   - To use your own music, put `day.mp3`, `evening.mp3` and `night.mp3` into `web/music/` and rebuild (see `web/music/README.txt`).
+- **v0.3:**
+  - **Farmhouse interior:**
+    - Hall: sofa, TV with Rythu news, weather and prices, uyyala swing to rest on, and a pooja corner where you light the deepam.
+    - Bedroom: mosquito net, Godrej almirah and a trunk.
+    - Kitchen: counter, gas stove, steel vessels, fridge with buttermilk, matkas, rolu and a dining table.
+    - Office: desk with ledgers. The house also has ceiling fans and tube lights that glow at night.
+  - **Around the farm:** hens, a dog, a motorbike, a washing line, coconut and banana plants, marigold pots, dung cakes drying on the store wall and scarecrows in your fields.
+  - **Tractor controls:** a steering wheel on the left and pedals on the right: GAS, BRAKE (hold it at a stop to reverse), Cruise to hold the ploughing speed, and Lower/Raise for the implement. The front wheels steer, so you plough by actually turning the tractor at the field ends. The joystick is still available in FARM ▸ Settings.
+  - **Sound switches:** the 🔊 button at the top cycles all on → music off → all off. FARM ▸ Settings and the main menu have separate Music and Sounds switches with volume sliders.
 - **Telangana touches.** The village has a Kakatiya arch, a Bathukamma temple, the Rythu Vedika, a Mission Bhagiratha tank, palmyra palms, rangoli, tiled roofs, Telugu signboards, and Rythu Bharosa payments on 15 June and 15 December.
 
 ---

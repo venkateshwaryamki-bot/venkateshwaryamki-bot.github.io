@@ -30,6 +30,12 @@ function makeTextures() {
   TEX.murram = canvasTex(128, 128, (g, w, h) => speckle(g, w, h, '#a8764a', ['#b8875a', '#94643c', '#c49a6c'], 1500, 3), 1);
   TEX.furrow = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) { g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, y, w, 3); g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(0, y + 4, w, 2); } for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.2})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }, 1);
   TEX.grassTile = canvasTex(128, 128, (g, w, h) => { speckle(g, w, h, '#ffffff', ['#c8d8a0', '#e8e0b0', '#b0c890', '#f0ecd0'], 900, 3); }, 1);
+  TEX.tyre = canvasTex(64, 128, (g, w, h) => { g.fillStyle = '#1e1e1e'; g.fillRect(0, 0, w, h); g.fillStyle = '#3a3a3a'; for (let i = 0; i < 16; i++) { g.save(); g.translate(w / 2, i * 8 + 4); g.rotate(i % 2 ? 0.5 : -0.5); g.fillRect(-26, -2, 26, 4); g.restore(); } });
+  TEX.calendar = canvasTex(128, 180, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#c62828'; g.fillRect(0, 0, w, 56); g.fillStyle = '#ffeb3b'; g.beginPath(); g.arc(w / 2, 28, 18, 0, 7); g.fill(); g.fillStyle = '#333';
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 7; c++) g.fillRect(8 + c * 16.5, 70 + r * 21, 11, 11); g.fillStyle = '#c62828'; g.fillRect(8, 70, 11, 95); });
+  TEX.floor = canvasTex(256, 256, (g, w, h) => { // Shahabad / red-oxide style floor tiles
+    const n = 4, t = w / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const v = (i + j) % 2; speckle(g, 0, 0, v ? '#b5563a' : '#d9c7a4', [], 0, 0); g.fillStyle = v ? '#b5563a' : '#dccbaa'; g.fillRect(i * t, j * t, t, t); for (let k = 0; k < 120; k++) { g.fillStyle = v ? 'rgba(90,30,20,.18)' : 'rgba(120,100,70,.15)'; g.fillRect(i * t + Math.random() * t, j * t + Math.random() * t, 2, 2); } }
+    g.strokeStyle = '#7d6a55'; g.lineWidth = 2; for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * t, 0); g.lineTo(i * t, h); g.moveTo(0, i * t); g.lineTo(w, i * t); g.stroke(); } }, 6);
   TEX.plaster = canvasTex(128, 128, (g, w, h) => speckle(g, w, h, '#ffffff', ['#f0ece4', '#e4ddd2', '#faf8f2'], 600, 5), 1);
   TEX.tiles = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#b5482c'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { g.fillStyle = '#8a3220'; g.fillRect(0, y + 13, w, 3); for (let x = (y / 16) % 2 ? 0 : 8; x < w; x += 16) { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, y, 2, 13); g.fillStyle = 'rgba(255,190,150,.15)'; g.fillRect(x + 3, y + 2, 9, 4); } } }, 1);
   TEX.water = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#3c7aa0'; g.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { g.strokeStyle = `rgba(200,230,255,${0.1 + Math.random() * 0.2})`; g.beginPath(); const x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); g.quadraticCurveTo(x + 6, y - 2, x + 12, y); g.stroke(); } }, 1);
@@ -102,7 +108,7 @@ export function buildWorld(canvas, quality) {
   plane(132, 100, mat(0xffffff, { map: TEX.red }), 105, -0.5, 0.03);
   const yard = mat(0xffffff, { map: TEX.murram }); yard.map = TEX.murram.clone(); yard.map.repeat.set(8, 2); yard.map.needsUpdate = true; plane(64, 15, yard, 2, -18.5, 0.04);
   buildRoads(); buildCanal();
-  buildFarmhouse(); buildYard(); buildPumpHouses(); buildIrrigation(); buildVillage(); buildNature(quality);
+  buildFarmhouse(); buildYard(); buildDetails(); buildPumpHouses(); buildIrrigation(); buildVillage(); buildNature(quality);
   buildMosambi(); buildPalms(); buildPlots(); buildTractor(); buildPlayer(); buildRain(); buildGrass(quality);
   label('Oil Palm – 10 acres', 95, 6, 50, { te: 'ఆయిల్ పామ్ తోట', scale: 0.9 });
   label('Mosambi – 3 acres', 105, 6, -50, { te: 'బత్తాయి తోట', scale: 0.9 });
@@ -189,7 +195,7 @@ function tiledRoof(w, d, h, x, y, z, ry = 0) { // gable roof with Mangalore tile
 function buildFarmhouse() {
   W.wallMat = new THREE.MeshLambertMaterial({ color: WALL_COLS[0], map: TEX.plaster });
   const band = mat(0xa04a2a), floor = mat(0xc9b79a);
-  plane(24, 16, floor, 0, 0, 0.31);
+  plane(24, 16, mat(0xffffff, { map: TEX.floor }), 0, 0, 0.31); void floor;
   box(24.8, 0.3, 16.8, 0xb8a890, 0, 0.15, 0);
   walls(-12, -8, 12, 8, 3.2, W.wallMat, { s: [0, -6], n: [0], w: [], e: [2] }, band);
   box(0.25, 3.2, 8, W.wallMat, -3, 1.6, 4); box(0.25, 3.2, 6, W.wallMat, 5, 1.6, -5);
@@ -206,19 +212,159 @@ function buildFarmhouse() {
   for (const [x, s] of [[9, 0.45], [9.8, 0.35], [10.5, 0.4]]) { const p = new THREE.Mesh(new THREE.SphereGeometry(s, 12, 8), mat(0xa0522d)); p.scale.y = 0.85; p.position.set(x, 0.3 + s * 0.8, -11); add(p); }
   // muggulu (rangoli) in front of the door
   const rg = plane(5, 5, new THREE.MeshBasicMaterial({ map: TEX.rangoli, transparent: true, depthWrite: false }), 0, -15.8, 0.07); rg.receiveShadow = false;
-  // interior
-  const bed = new THREE.Group(); box(2.2, 0.5, 3, 0x7b4a2a, 0, 0.55, 0, bed); box(2.1, 0.2, 2.9, 0xe7e2f2, 0, 0.9, 0, bed); box(2.1, 0.25, 0.6, 0xffffff, 0, 1.05, 1.1, bed); box(2.15, 0.06, 1.8, 0xc2185b, 0, 1.02, -0.5, bed); bed.position.set(-9.5, 0.3, 5.5); W.scene.add(bed);
-  const stove = new THREE.Group(); box(3, 0.9, 0.8, 0x8c8c8c, 0, 0.45, 0, stove); box(0.6, 0.12, 0.5, 0x222222, -0.6, 0.96, 0, stove); box(0.6, 0.12, 0.5, 0x222222, 0.6, 0.96, 0, stove); cyl(0.25, 0.25, 0.9, 0xc62828, 1.8, 0.45, 0, 10, stove); stove.position.set(9.5, 0.3, 7.2); W.scene.add(stove);
-  for (let i = 0; i < 4; i++) cyl(0.18, 0.15, 0.35, [0xb0b8c0, 0xa0522d, 0xb0b8c0, 0xffd54f][i], 7.8 + i * 0.5, 1.6, 7.6, 10); box(3, 0.06, 0.4, 0x6d4c33, 9, 1.4, 7.6);
-  box(1.4, 2.2, 0.6, 0x6b3f22, -9.5, 1.4, 1.2); box(1.6, 0.8, 0.8, 0x7a5332, 9.5, 0.7, -2); box(0.9, 0.6, 0.06, 0x111418, 9.5, 1.45, -2.2);
-  box(3, 0.5, 1, 0x8b2f2f, 0, 0.55, -2); box(1.6, 0.9, 0.06, 0x111111, 0, 1.6, 2.6); box(2, 0.05, 1.4, 0x8d1b3d, 0, 0.33, 0); // sofa, TV, rug
-  box(0.6, 0.9, 0.06, 0xffb300, -2.8, 2, 7.8); // god photo frame
+  buildInterior();
   Object.assign(W.anchors, { bed: { x: -9.5, z: 5.5, name: 'Bed', te: 'మంచం' }, stove: { x: 9.5, z: 6.5, name: 'Kitchen', te: 'వంటగది' }, wardrobe: { x: -9.5, z: 1.9, name: 'Wardrobe – clothes', te: 'బీరువా' }, computer: { x: 9.5, z: -2.8, name: 'Farm office computer' }, tap_house: { x: -10.5, z: -13, name: 'Water tap (house)' } });
   box(0.3, 1, 0.3, 0x9e9e9e, -10.5, 0.5, -13.5); box(0.6, 0.1, 0.6, 0x777777, -10.5, 0.05, -13);
   // tulsi kota
   box(1.2, 1, 1.2, 0xd9a066, 0, 0.5, -19); const t = new THREE.Mesh(new THREE.IcosahedronGeometry(0.6), mat(0x2f7d32)); t.position.set(0, 1.4, -19); add(t);
   // farm name board at the road junction
   W.farmSign = signboard(S.custom?.sign || S.name, 'వ్యవసాయ క్షేత్రం', -26, -58, 0, 5, '#2e7d32');
+}
+/** Farmhouse interior: hall with pooja corner, swing and TV; bedroom; kitchen with dining; office. */
+function buildInterior() {
+  const g = new THREE.Group(); W.scene.add(g); W.interior = g;
+  const B = (w, h, d, c, x, y, z) => box(w, h, d, c, x, y, z, g), C = (r0, r1, h, c, x, y, z, seg = 10) => cyl(r0, r1, h, c, x, y, z, seg, g);
+  const glow = c => new THREE.MeshBasicMaterial({ color: c });
+  const Y = 0.31; // floor level
+  // partition between bedroom and hall, with a doorway and a printed curtain
+  B(5.5, 2.9, 0.2, W.wallMat, -9.25, Y + 1.45, 0); B(1.5, 2.9, 0.2, W.wallMat, -3.75, Y + 1.45, 0); B(1, 0.5, 0.2, W.wallMat, -5, Y + 2.65, 0);
+  const cur = B(1, 2.3, 0.04, mat(0xffffff, { map: TEX.rangoli, color: 0x8e24aa }), -5, Y + 1.25, 0.05); cur.scale.x = 0.9;
+  // skirting band (dado) on inner walls
+  for (const [w, d, x, z] of [[23.6, 0.05, 0, -7.82], [23.6, 0.05, 0, 7.82], [0.05, 15.6, -11.82, 0], [0.05, 15.6, 11.82, 0]]) B(w, 0.9, d, 0x9fb7a5, x, Y + 0.45, z);
+  // tube lights (glow at night)
+  W.tubes = []; for (const [x, z, ry] of [[1, 7.75, 0], [-8, 7.75, 0], [9, 7.75, 0], [8.5, -7.75, 0], [-11.75, -4, 1]]) { const t = B(1.2, 0.07, 0.07, glow(0xfffbe6), x, Y + 2.5, z); if (ry) t.rotation.y = Math.PI / 2; W.tubes.push(t); }
+  W.houseLight = new THREE.PointLight(0xffe2b0, 0, 18, 1.2); W.houseLight.position.set(1, 2.7, 1); W.scene.add(W.houseLight);
+  // ceiling fans
+  W.fans = []; for (const [x, z] of [[1, -3.5], [1.5, 4], [-7.5, 4], [8.5, 4.5], [8.5, -5]]) { const f = new THREE.Group(); const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.35, 6), mat(0x795548)); rod.position.y = 0.18; f.add(rod); const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.1, 10), mat(0x8d6e63)); f.add(hub); for (let i = 0; i < 3; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.015, 0.11), mat(0xa1887f)); bl.position.x = 0.38; const pv = new THREE.Group(); pv.rotation.y = (i * Math.PI * 2) / 3; pv.add(bl); f.add(pv); } f.position.set(x, Y + 2.55, z); g.add(f); W.fans.push(f); }
+  // ---------------- hall
+  plane(3.2, 2.2, mat(0xffffff, { map: TEX.rangoli, color: 0xc62828 }), 1.2, -4.8, Y + 0.01, g); // rug
+  const sofa = new THREE.Group(); box(0.9, 0.45, 2.6, 0x6d3b2a, 0, 0.32, 0, sofa); box(0.25, 0.6, 2.6, 0x6d3b2a, -0.35, 0.75, 0, sofa); for (const z of [-1.3, 1.3]) box(0.9, 0.35, 0.2, 0x5a2f20, 0, 0.62, z, sofa); for (const z of [-0.85, 0, 0.85]) box(0.7, 0.14, 0.8, 0xd4a373, 0.05, 0.6, z, sofa); sofa.position.set(-1.6, Y, -4.8); g.add(sofa);
+  B(0.9, 0.42, 1.4, 0x7b4a2a, 1.1, Y + 0.21, -4.8); C(0.1, 0.07, 0.12, 0xb0b8c0, 1.1, Y + 0.48, -4.6); C(0.05, 0.05, 0.14, 0xe65100, 1.2, Y + 0.49, -5.1, 6); // teapot, cup
+  for (const [x, z] of [[2.2, -6.6], [2.2, -3]]) { const ch = new THREE.Group(); box(0.5, 0.05, 0.5, 0x1e88e5, 0, 0.45, 0, ch); box(0.05, 0.5, 0.5, 0x1e88e5, -0.24, 0.72, 0, ch); for (const [a, b] of [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]]) box(0.04, 0.45, 0.04, 0x1565c0, a, 0.22, b, ch); ch.position.set(x, Y, z); ch.rotation.y = Math.PI; g.add(ch); }
+  // TV unit on the office wall
+  B(0.5, 0.6, 2.2, 0x5d4037, 4.6, Y + 0.3, -4.8); B(0.08, 0.75, 1.3, 0x111111, 4.75, Y + 1.15, -4.8); W.tvScreen = B(0.02, 0.66, 1.2, glow(0x1a2a3a), 4.7, Y + 1.15, -4.8); B(0.2, 0.15, 0.2, 0x222222, 4.6, Y + 0.68, -4.1); // set-top box
+  // pooja corner (devudi mandiram) against the bedroom wall
+  const pj = new THREE.Group(); box(0.6, 0.9, 1.4, 0x6d4c33, 0, 0.45, 0, pj); box(0.5, 1.1, 1.2, 0x8d6e4b, -0.05, 1.45, 0, pj); box(0.1, 1.0, 1.0, 0xffe082, -0.05, 1.45, 0, pj);
+  const gop = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.6, 4), mat(0xd4a017)); gop.position.set(-0.05, 2.3, 0); gop.rotation.y = Math.PI / 4; pj.add(gop);
+  for (const [z, c] of [[-0.3, 0xff7043], [0, 0x1e88e5], [0.3, 0xab47bc]]) box(0.04, 0.4, 0.25, c, 0.25, 1.5, z, pj); // deity pictures
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.25, 8), mat(0xd4a017)); lamp.position.set(0.15, 1.04, -0.45); pj.add(lamp);
+  W.deepam = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 6), glow(0xffb300)); W.deepam.scale.y = 1.8; W.deepam.position.set(0.15, 1.22, -0.45); W.deepam.visible = false; pj.add(W.deepam);
+  for (let i = 0; i < 9; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), mat(i % 2 ? 0xffa000 : 0xffeb3b)); f.position.set(0.28, 2.0 - Math.abs(i - 4) * 0.06, -0.48 + i * 0.12); pj.add(f); } // marigold garland
+  const bell = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.1, 8), mat(0xd4a017)); bell.position.set(0.2, 1.0, 0.45); pj.add(bell);
+  pj.position.set(-2.6, Y, 6.5); g.add(pj);
+  // uyyala (wooden swing) hanging from the ceiling
+  W.swing = new THREE.Group(); const seat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 0.8), mat(0x8d5a2b)); seat.position.y = -2.0; W.swing.add(seat);
+  for (const x of [-0.8, 0.8]) for (const z of [-0.3, 0.3]) { const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 2.0, 4), mat(0x9e9e9e)); ch.position.set(x, -1.0, z); W.swing.add(ch); }
+  W.swing.position.set(2.2, Y + 2.85, 4.2); g.add(W.swing);
+  // wall decor: calendar, family photo, clock
+  B(0.6, 0.85, 0.03, mat(0xffffff, { map: TEX.calendar }), 3.5, Y + 1.8, 7.8);
+  for (const [x, c] of [[-0.8, 0x6d4c33], [0.8, 0x6d4c33]]) { B(0.7, 0.55, 0.04, c, x, Y + 2.0, -7.8); B(0.6, 0.45, 0.05, 0xc8b89a, x, Y + 2.0, -7.79); }
+  C(0.22, 0.22, 0.04, 0xffffff, -1.5, Y + 2.3, 7.8, 16).rotation.x = Math.PI / 2;
+  // ---------------- bedroom
+  const nb = new THREE.Group(); for (const [x, z] of [[-1.1, -1.5], [1.1, -1.5], [-1.1, 1.5], [1.1, 1.5]]) box(0.06, 2.1, 0.06, 0x6d4c33, x, 1.05, z, nb);
+  const net = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 3), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide })); net.position.y = 1.55; nb.add(net);
+  const bed = new THREE.Group(); box(2.2, 0.5, 3, 0x7b4a2a, 0, 0.3, 0, bed); box(2.1, 0.2, 2.9, 0xe7e2f2, 0, 0.65, 0, bed); box(2.1, 0.25, 0.6, 0xffffff, 0, 0.8, 1.1, bed); box(2.15, 0.06, 1.8, 0xc2185b, 0, 0.77, -0.5, bed); box(2.2, 1.0, 0.12, 0x5d3a1e, 0, 0.75, 1.5, bed); bed.add(nb); bed.position.set(-9.5, Y, 5.5); g.add(bed);
+  B(0.5, 0.55, 0.45, 0x6d4c33, -7.9, Y + 0.28, 6.7); C(0.08, 0.12, 0.3, 0xfff3e0, -7.9, Y + 0.7, 6.7); // side table + lamp
+  B(1.3, 2.0, 0.6, 0x8a9499, -9.5, Y + 1.0, 0.45); B(0.03, 1.8, 0.02, 0x555f63, -9.5, Y + 1.0, 0.76); C(0.02, 0.02, 0.15, 0xd0d0d0, -9.38, Y + 1.0, 0.8, 6); // Godrej steel almirah
+  B(0.9, 0.5, 0.5, 0x1565c0, -11.4, Y + 0.25, 3); B(0.92, 0.05, 0.52, 0xd4a017, -11.4, Y + 0.5, 3); // tin trunk
+  B(0.5, 1.6, 0.4, 0x8d6e4b, -4, Y + 0.8, 7.5); B(0.45, 0.6, 0.03, 0xcfe8f5, -4, Y + 1.25, 7.29); // dressing mirror
+  const rope = B(5, 0.02, 0.02, 0xdddddd, -7.5, Y + 2.2, 2.6); void rope; for (const [x, c] of [[-9, 0xe53935], [-8, 0x43a047], [-6.6, 0xfdd835]]) B(0.7, 0.9, 0.02, c, x, Y + 1.75, 2.6); // clothes on the line
+  // ---------------- kitchen & dining
+  B(5.8, 0.9, 0.7, 0x5c5c5c, 9.1, Y + 0.45, 7.45); B(5.8, 0.05, 0.75, 0x2d2d2d, 9.1, Y + 0.92, 7.45); // granite counter
+  const stove = new THREE.Group(); box(0.9, 0.12, 0.5, 0x222222, 0, 0, 0, stove); for (const x of [-0.25, 0.25]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 4, 12), mat(0x888888)); ring.rotation.x = Math.PI / 2; ring.position.set(x, 0.07, 0); stove.add(ring); } stove.position.set(9.5, Y + 1.01, 7.35); g.add(stove);
+  C(0.25, 0.25, 0.9, 0xc62828, 11.5, Y + 0.45, 6.6); // LPG cylinder
+  C(0.2, 0.17, 0.2, 0x9e9e9e, 9.25, Y + 1.17, 7.35); C(0.17, 0.17, 0.14, 0x37474f, 9.75, Y + 1.14, 7.35); // pot & kadai
+  B(0.6, 0.15, 0.45, 0xb0bec5, 7.2, Y + 0.9, 7.4); // steel sink
+  B(3, 0.06, 0.4, 0x6d4c33, 9, Y + 1.7, 7.65); for (let i = 0; i < 6; i++) C(0.13, 0.12, 0.3, [0xb0b8c0, 0xd4a017, 0xb0b8c0, 0xa0522d, 0xb0b8c0, 0xffd54f][i], 7.8 + i * 0.45, Y + 1.88, 7.65); // dabbas
+  for (let i = 0; i < 7; i++) { const pl = C(0.17, 0.17, 0.02, 0xcfd8dc, 7.6 + i * 0.4, Y + 2.25, 7.75, 14); pl.rotation.x = Math.PI / 2; } // steel plates rack
+  B(0.75, 1.75, 0.7, 0xeceff1, 5.6, Y + 0.88, 7.3); B(0.04, 0.5, 0.04, 0x9e9e9e, 5.9, Y + 1.2, 6.93); // fridge
+  for (const [x, z] of [[11.3, 4.4], [11.3, 5.2]]) { const pot = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), mat(0xa0522d)); pot.scale.y = 1.1; pot.position.set(x, Y + 0.65, z); g.add(pot); C(0.32, 0.25, 0.3, 0x6d4c33, x, Y + 0.15, z); } // matkas on stands
+  C(0.32, 0.36, 0.25, 0x616161, 6.2, Y + 0.13, 4.6, 14); C(0.1, 0.1, 0.35, 0x757575, 6.2, Y + 0.4, 4.6, 8); // rolu (grinding stone)
+  for (let i = 0; i < 3; i++) B(0.55, 0.32, 0.8, 0xe8e0d0, 11.3, Y + 0.16 + i * 0.33, 1.2 - i * 0.05); // rice bags
+  B(1.6, 0.06, 1, 0x8d5a2b, 8.4, Y + 0.76, 3.4); for (const [x, z] of [[-0.65, -0.4], [0.65, -0.4], [-0.65, 0.4], [0.65, 0.4]]) B(0.06, 0.74, 0.06, 0x6d4c33, 8.4 + x, Y + 0.37, 3.4 + z); // dining table
+  for (const [x, z, r] of [[7.2, 3.4, Math.PI / 2], [9.6, 3.4, -Math.PI / 2], [8.4, 2.4, 0], [8.4, 4.4, Math.PI]]) { const ch = new THREE.Group(); box(0.45, 0.05, 0.45, 0x8d5a2b, 0, 0.45, 0, ch); box(0.45, 0.5, 0.05, 0x8d5a2b, 0, 0.72, -0.2, ch); for (const [a, b] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) box(0.04, 0.45, 0.04, 0x6d4c33, a, 0.22, b, ch); ch.position.set(x, Y, z); ch.rotation.y = r; g.add(ch); }
+  for (const x of [8, 8.8]) C(0.16, 0.14, 0.03, 0xcfd8dc, x, Y + 0.81, 3.4, 14); // steel plates on the table
+  // ---------------- office (farm accounts)
+  B(1.6, 0.06, 0.8, 0x7a5332, 9.5, Y + 0.78, -2.3); for (const x of [-0.75, 0.75]) B(0.06, 0.78, 0.75, 0x6d4c33, 9.5 + x, Y + 0.39, -2.3); // desk
+  B(0.75, 0.5, 0.05, 0x111418, 9.5, Y + 1.15, -2.0); W.pcScreen = B(0.68, 0.42, 0.02, glow(0x2e7d32), 9.5, Y + 1.15, -2.03); B(0.5, 0.03, 0.18, 0x333333, 9.5, Y + 0.82, -2.45); // monitor + keyboard
+  const oc = new THREE.Group(); box(0.5, 0.06, 0.5, 0x263238, 0, 0.48, 0, oc); box(0.5, 0.6, 0.06, 0x263238, 0, 0.8, -0.23, oc); cyl(0.03, 0.03, 0.45, 0x555555, 0, 0.23, 0, 6, oc); oc.position.set(9.5, Y, -3.2); oc.rotation.y = Math.PI; g.add(oc);
+  B(0.45, 1.9, 1.6, 0x6d4c33, 11.5, Y + 0.95, -5.5); for (let r = 0; r < 4; r++) for (let i = 0; i < 6; i++) B(0.3, 0.32, 0.08, [0xc62828, 0x1565c0, 0x2e7d32, 0xf9a825][(r + i) % 4], 11.4, Y + 0.3 + r * 0.45, -6.1 + i * 0.22); // ledgers & files
+  B(0.5, 0.45, 0.45, 0x37474f, 6, Y + 0.23, -7.4); // iron cash box
+  B(1.2, 0.8, 0.03, mat(0xffffff, { map: TEX.calendar }), 8.5, Y + 1.9, -7.8); // crop calendar chart
+  // anchors for the new things you can use
+  Object.assign(W.anchors, { tv: { x: 2.6, z: -4.8, name: 'TV – news, weather & prices', te: 'టీవీ' }, pooja: { x: -1.7, z: 6.5, name: 'Pooja room – light the deepam', te: 'దేవుడి గది' }, swing: { x: 2.2, z: 3.2, name: 'Uyyala (swing) – rest a while', te: 'ఉయ్యాల' }, fridge: { x: 5.6, z: 6.4, name: 'Fridge – buttermilk', te: 'ఫ్రిజ్' } });
+}
+/** Small things that make the farm feel lived in: hens, a dog, a motorbike, washing line, coconut and banana, flower pots, dung cakes, scarecrows. */
+function buildDetails() {
+  // motorbike parked in the yard
+  const bike = new THREE.Group(), bm = mat(0x1a1a1a);
+  for (const z of [-0.65, 0.65]) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.07, 6, 16), bm); w.rotation.y = Math.PI / 2; w.position.set(0, 0.37, z); bike.add(w); }
+  box(0.22, 0.25, 0.9, 0xb71c1c, 0, 0.7, -0.05, bike); box(0.25, 0.1, 0.6, 0x222222, 0, 0.86, -0.35, bike); box(0.3, 0.22, 0.32, 0xb71c1c, 0, 0.82, 0.25, bike);
+  box(0.7, 0.04, 0.04, 0x9e9e9e, 0, 1.08, 0.55, bike); box(0.05, 0.45, 0.05, 0x9e9e9e, 0, 0.82, 0.6, bike); box(0.18, 0.14, 0.1, 0xfff59d, 0, 0.92, 0.7, bike); bike.position.set(7, 0, -15); bike.rotation.set(0, 0.4, 0.12); W.scene.add(bike);
+  // washing line with saris and towels
+  for (const x of [12, 19]) cyl(0.05, 0.05, 2.2, 0x6d4c33, x, 1.1, -20, 6);
+  box(7, 0.02, 0.02, 0xeeeeee, 15.5, 2.05, -20);
+  for (const [x, w, c] of [[13, 1.4, 0xd81b60], [14.8, 1.6, 0x00897b], [16.6, 0.8, 0xffffff], [18, 1, 0xfbc02d]]) { const cl = box(w, 1.2, 0.02, mat(c, { side: THREE.DoubleSide }), x, 1.43, -20); cl.rotation.y = 0.05; }
+  // coconut palms and banana clumps around the house
+  const fm = new THREE.MeshLambertMaterial({ map: TEX.frond, alphaTest: 0.35, side: THREE.DoubleSide, color: 0x9ccc65 });
+  for (const [x, z, h] of [[-15, -24, 9], [15, -26, 10], [32, -21, 8.5], [-37, -7, 9.5]]) {
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, h, 8), mat(0x8d7b68)); tr.position.set(x + 0.4, h / 2, z); tr.rotation.z = -0.08; add(tr);
+    const parts = []; for (let i = 0; i < 14; i++) { const g = frondGeo(3.6, 0.5 - (i % 3) * 0.25, 1.4, 0.9); g.rotateY(i * 2.39996); parts.push(g); }
+    const cr = new THREE.Mesh(mergeGeometries(parts), fm); cr.position.set(x + 0.4 - h * 0.08, h, z); add(cr, W.scene, true, false);
+    for (let i = 0; i < 5; i++) { const n = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), mat(0x7cb342)); n.position.set(cr.position.x + Math.cos(i * 1.3) * 0.35, h - 0.3, z + Math.sin(i * 1.3) * 0.35); add(n); }
+  }
+  const leaf = new THREE.MeshLambertMaterial({ color: 0x66bb6a, side: THREE.DoubleSide });
+  for (const [x, z] of [[-15, 11], [-13.5, 12.5], [13, 11.5], [-16, 9.5]]) {
+    const b = new THREE.Group(); cyl(0.14, 0.18, 1.8, 0x8bc34a, 0, 0.9, 0, 8, b);
+    for (let i = 0; i < 7; i++) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 1.8), leaf); l.geometry.translate(0, 0.9, 0); l.position.y = 1.7; l.rotation.set(0.9 + (i % 2) * 0.3, i * 0.9, 0, 'YXZ'); b.add(l); }
+    b.position.set(x, 0, z); b.rotation.y = x; W.scene.add(b);
+  }
+  // marigold and tulsi pots along the veranda
+  for (const x of [-10, -8.4, -3.5, -2, 2, 3.5, 8.4, 10]) { cyl(0.2, 0.14, 0.32, 0xa0522d, x, 0.46, -11.95, 10); for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), mat(i % 2 ? 0xff8f00 : 0xffca28)); f.position.set(x + Math.cos(i * 1.6) * 0.1, 0.72, -11.95 + Math.sin(i * 1.6) * 0.1); W.scene.add(f); } const st = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17), mat(0x388e3c)); st.position.set(x, 0.66, -11.95); W.scene.add(st); }
+  // pidakalu – cow-dung cakes drying on the store wall
+  for (let i = 0; i < 18; i++) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.04, 10), mat(0x5d4a36)); d.rotation.x = Math.PI / 2; d.position.set(-26 + (i % 9) * 0.95, 0.7 + Math.floor(i / 9) * 0.6, -6.18); W.scene.add(d); }
+  // green fodder heap by the shed
+  const fod = new THREE.Mesh(new THREE.SphereGeometry(1.1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x7cb342)); fod.scale.y = 0.5; fod.position.set(-30, 0, -18); add(fod);
+  // scarecrows (dishti bomma) in your fields
+  for (const p of S.plots.filter(q => q.owner !== 'nbr').slice(0, 3)) {
+    const sc = new THREE.Group(); cyl(0.05, 0.05, 2.4, 0x6d4c33, 0, 1.2, 0, 6, sc); box(1.5, 0.05, 0.05, 0x6d4c33, 0, 1.75, 0, sc); box(0.6, 0.7, 0.25, 0x1e88e5, 0, 1.55, 0, sc);
+    const pot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), mat(0xf5f5f5)); pot.position.y = 2.15; sc.add(pot); const hat = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.25, 10), mat(0xd9b56a)); hat.position.y = 2.42; sc.add(hat);
+    for (const x of [-0.08, 0.08]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 4), mat(0x111111)); e.position.set(x, 2.2, 0.2); sc.add(e); }
+    sc.position.set(p.x + PLOT_SIZE - 2.5, 0, p.z + PLOT_SIZE - 2.5); W.scene.add(sc);
+  }
+  // hens and a dog
+  W.hens = []; for (let i = 0; i < 6; i++) {
+    const h = new THREE.Group(), c = [0xf5f5f5, 0x8d4a24, 0x3e2723][i % 3];
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), mat(c)); body.scale.set(0.8, 0.9, 1.2); body.position.y = 0.22; h.add(body);
+    const head = new THREE.Group(); head.position.set(0, 0.36, 0.15); const hd = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), mat(c)); head.add(hd); const comb = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.08), mat(0xd32f2f)); comb.position.y = 0.07; head.add(comb); const beak = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.06, 4), mat(0xffb300)); beak.rotation.x = Math.PI / 2; beak.position.z = 0.08; head.add(beak); h.add(head);
+    h.position.set(-6 + rnd() * 12, 0, -16 - rnd() * 6); h.userData = { head, goal: null, wait: rnd() * 3 }; W.scene.add(h); W.hens.push(h);
+  }
+  const dog = new THREE.Group(), dm = mat(0xc49a6c); const db = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.3, 0.8), dm); db.position.y = 0.2; dog.add(db);
+  const dh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.25, 0.3), dm); dh.position.set(0, 0.32, 0.5); dog.add(dh); for (const x of [-0.1, 0.1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.12, 4), mat(0x8d6e4b)); ear.position.set(x, 0.5, 0.48); dog.add(ear); }
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 0.35, 5), dm); tail.position.set(0, 0.35, -0.45); tail.rotation.x = -0.8; dog.add(tail); dog.userData.tail = tail;
+  dog.position.set(-3.2, 0.3, -10.8); dog.rotation.y = 0.6; W.scene.add(dog); W.dog = dog;
+}
+function updateDetails(dt, t) {
+  if (!W.hens) return;
+  for (const h of W.hens) {
+    const u = h.userData;
+    if (u.wait > 0) { u.wait -= dt; u.head.rotation.x = Math.max(0, Math.sin(t * 9 + h.id)) * 1.1; continue; }
+    if (!u.goal) u.goal = [-7 + Math.random() * 14, -14 - Math.random() * 9];
+    const dx = u.goal[0] - h.position.x, dz = u.goal[1] - h.position.z, d = Math.hypot(dx, dz);
+    if (d < 0.2) { u.goal = null; u.wait = 1 + Math.random() * 4; continue; }
+    h.position.x += (dx / d) * dt * 0.9; h.position.z += (dz / d) * dt * 0.9; h.rotation.y = Math.atan2(dx, dz); u.head.rotation.x = 0; h.position.y = Math.abs(Math.sin(t * 14)) * 0.03;
+  }
+  W.dog.userData.tail.rotation.z = Math.sin(t * 6) * 0.5;
+}
+function updateInterior(dt, t, dayF) {
+  if (!W.fans) return;
+  const night = dayF < 0.35, lit = night || W.inside;
+  for (const f of W.fans) f.rotation.y += dt * (W.inside ? 9 : 4);
+  for (const tb of W.tubes) tb.material.color.setHex(lit ? 0xfffbe6 : 0x9a9a90);
+  W.houseLight.intensity = W.inside ? (night ? 2.2 : 1.3) : night ? 1.2 : 0;
+  W.deepam.visible = S.poojaDay === day() && hourF() < 21; if (W.deepam.visible) W.deepam.scale.set(1 + Math.sin(t * 13) * 0.15, 1.8 + Math.sin(t * 17) * 0.3, 1);
+  W.tvScreen.material.color.setHSL(W.tvOn ? 0.55 + Math.sin(t * 2.3) * 0.08 : 0.6, W.tvOn ? 0.5 : 0.2, W.tvOn ? 0.35 + Math.sin(t * 7) * 0.08 : 0.08);
+  const sw = W.swing.userData; sw.a = (sw.a || 0) * Math.exp(-dt * 0.15); if (sw.push) { sw.a = 0.35; sw.push = false; } W.swing.rotation.x = Math.sin(t * 2.2) * (sw.a || 0) + 0.0;
 }
 export function setFarmSign(text) {
   const { canvas: c, tex } = W.farmSign, g = c.getContext('2d');
@@ -582,7 +728,12 @@ function buildTractor() {
   box(0.9, 0.9, 0.12, mat(0x99c2e0, { transparent: true, opacity: 0.45 }), 0, 2.25, -0.3, t);
   box(1.6, 0.1, 1.6, red, 0, 2.8, -0.9, t); for (const x of [-0.7, 0.7]) for (const z of [-0.2, -1.6]) box(0.07, 1.2, 0.07, blk, x, 2.2, z, t);
   box(0.6, 0.55, 0.6, mat(0x3e2723), 0, 1.95, -1.15, t); cyl(0.04, 0.05, 1.3, 0x333333, 0.45, 2.1, 1.2, 6, t); // seat, exhaust
-  const wh = (r, w, x, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 16), blk); m.rotation.z = Math.PI / 2; m.position.set(x, r, z); add(m, t); const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r * 0.5, w + 0.02, 10), mat(0xfdd835)); hub.rotation.z = Math.PI / 2; hub.position.copy(m.position); add(hub, t); return m; };
+  t.userData.steer = [];
+  const wh = (r, w, x, z) => {
+    const front = z > 0, par = front ? new THREE.Group() : t; if (front) { par.position.set(x, r, z); t.add(par); t.userData.steer.push(par); }
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 16), mat(0xffffff, { map: TEX.tyre })); m.rotation.z = Math.PI / 2; if (!front) m.position.set(x, r, z); add(m, par);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r * 0.5, w + 0.02, 10), mat(0xfdd835)); hub.rotation.z = Math.PI / 2; hub.position.copy(m.position); add(hub, par); return m;
+  };
   t.userData.wheels = [wh(0.85, 0.5, -0.95, -1.0), wh(0.85, 0.5, 0.95, -1.0), wh(0.45, 0.3, -0.72, 1.4), wh(0.45, 0.3, 0.72, 1.4)];
   const driver = makePerson({ shirt: 0xf5f5f5 }); driver.position.set(0, 1.1, -1.1); driver.userData.legs.forEach(l => (l.rotation.x = -1.4)); driver.visible = false; t.add(driver); t.userData.driver = driver;
   t.userData.impl = {}; for (const id of ['cultivator', 'rotavator', 'seeddrill', 'sprayer', 'trailer']) { const m = implementModel(id); m.position.set(0, 0, id === 'trailer' ? -4.2 : -2.5); m.visible = false; t.add(m); t.userData.impl[id] = m; }
@@ -642,6 +793,8 @@ export function updateEnvironment(dt, focus, raining, camPos) {
   W.canalWater.material.opacity = canalFlowing() ? 0.92 : 0.3; if (canalFlowing()) W.canalTex.offset.x -= dt * 0.15;
   if (W.flag) W.flag.rotation.y = Math.sin(t * 2) * 0.3;
   updateDust(dt);
+  updateInterior(dt, t, dayF);
+  updateDetails(dt, t);
   if (W.tractor.userData.impl.harvester.visible) W.tractor.userData.impl.harvester.userData.reel.rotation.x += dt * 4;
   if (W.sun.castShadow) W.sun.shadow.camera.updateProjectionMatrix();
   return dayF;
