@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ink_bg">#FFF6F6F8</color>
-    <color name="ink_icon_bg">#FF4F46E5</color>
+    <color name="ink_bg">#FFF7F7F5</color>
+    <color name="ink_icon_bg">#FF2F5BD3</color>
     <style name="InkwellTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/ink_bg</item>
         <item name="android:colorBackground">@color/ink_bg</item>
         <item name="android:statusBarColor">#FFFFFFFF</item>
-        <item name="android:navigationBarColor">#FFF6F6F8</item>
+        <item name="android:navigationBarColor">#FFF7F7F5</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:colorAccent">#FF4F46E5</item>
-        <item name="android:colorPrimary">#FF4F46E5</item>
+        <item name="android:colorAccent">#FF2F5BD3</item>
+        <item name="android:colorPrimary">#FF2F5BD3</item>
         <item name="android:colorPrimaryDark">#FFFFFFFF</item>
     </style>
 </resources>

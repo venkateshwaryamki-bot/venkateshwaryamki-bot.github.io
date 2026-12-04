@@ -45,6 +45,7 @@ const ICON = {
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   full: '<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>',
 };
+const LOGO_SVG = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#15233F"/><path d="M24 39.5 15.6 23.4a6 6 0 0 1 1.3-7.2L20 13.4V9h8v4.4l3.1 2.8a6 6 0 0 1 1.3 7.2z" fill="#fff"/><path d="M24 38V24.6" stroke="#15233F" stroke-width="1.6" stroke-linecap="round"/><circle cx="24" cy="22.4" r="2.1" fill="#15233F"/><rect x="19" y="8" width="10" height="3" rx="1" fill="#fff" opacity=".55"/></svg>';
 const svg = (name, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24">${ICON[name] || ''}</svg>`;
 
 /* ---------- toast ---------- */
@@ -66,6 +67,7 @@ function saveSettings() { try { localStorage.setItem('inkwell.settings', JSON.st
 function applyTheme() {
   const r = document.documentElement;
   if (settings.theme === 'system') delete r.dataset.theme; else r.dataset.theme = settings.theme;
+  if (!settings.accent || settings.accent === 'ink') delete r.dataset.accent; else r.dataset.accent = settings.accent;
   window.inkwellBars?.();
 }
 window.inkwellBars = () => {
@@ -541,6 +543,12 @@ function settingsDialog() {
       h('input', { type: 'range', class: 'range', min: 0, max: 0.6, step: 0.05, value: settings.stab, style: { maxWidth: '160px' }, oninput: e => { settings.stab = +e.target.value; saveSettings(); } })),
     NATIVE ? h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Full screen'), h('small', {}, 'Hide Android’s status and navigation bars on every screen. Swipe from the edge to see them briefly.')),
       toggle(settings.immersive !== false, v => { settings.immersive = v; saveSettings(); syncImmersive(); })) : null,
+    h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Accent colour'), h('small', {}, 'Used for buttons, selection and highlights across the app.')),
+      h('div', { class: 'opts' }, [['ink', '#2F5BD3', 'Ink blue'], ['graphite', '#3F3F46', 'Graphite'], ['forest', '#1F7A55', 'Forest'], ['burgundy', '#9E2F4E', 'Burgundy'], ['teal', '#0E7C86', 'Teal'], ['amber', '#B25A07', 'Amber']].map(([k, c, n]) => {
+        const b = h('button', { class: 'dotc acc' + ((settings.accent || 'ink') === k ? ' on' : ''), style: { '--c': c }, title: n, 'aria-label': n });
+        b.onclick = () => { settings.accent = k; saveSettings(); applyTheme(); b.parentElement.querySelectorAll('.acc').forEach(x => x.classList.toggle('on', x === b)); };
+        return b;
+      }))),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Theme'), h('small', {}, 'Follow your tablet, or force light or dark.')),
       seg([['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], settings.theme, v => { settings.theme = v; saveSettings(); applyTheme(); })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Celebrations & sounds'), h('small', {}, 'Confetti and a chime for streaks and finished focus sessions.')),
@@ -553,8 +561,8 @@ function settingsDialog() {
   const rows = h('div', {},
     sec('Stylus & writing', all[0], all[1], all[2], all[4]),
     sec('Gestures', all[3]),
-    sec('Appearance', all[5], all[6], all[7]),
-    sec('Data & help', ...all.slice(8)));
+    sec('Appearance', all[5], all[6], all[7], all[8]),
+    sec('Data & help', ...all.slice(9)));
   modal('Settings', rows, [{ label: 'Done', cls: 'primary' }], 'Tune Inkwell for your stylus and the way you write.');
   navigator.storage?.estimate?.().then(e => {
     const el = $('#st-usage'); if (el) el.textContent = `Using ${(e.usage / 1048576).toFixed(1)} MB on this device. Back up regularly.`;
@@ -730,33 +738,26 @@ const Library = {
     const hero = $('#hero'); if (!hero) return;
     const hr = new Date().getHours(), g = GREETS.find(x => hr < x[0]);
     const act = this.active(), pagesN = act.reduce((s, n) => s + n.pageIds.length, 0), st = streak();
-    const last = act.slice().sort((a, b) => b.updated - a.updated)[0];
-    const sub = last ? subjectById(last.folder) : null;
+    const recent = act.slice().sort((a, b) => b.updated - a.updated).slice(0, 4);
     hero.innerHTML = '';
     hero.append(
       h('div', { class: 'hero-text' },
         h('div', { class: 'eyebrow' }, new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })),
-        h('h1', {}, `${g[1]} ${g[2]}`),
-        h('p', {}, heroLine + ' ' + heroTip),
-        h('div', { class: 'hero-btns' },
-          h('button', { class: 'btn white', onclick: () => newNotebookDialog(), html: svg('plus') + 'New notebook' }),
-          h('button', { class: 'btn glass', onclick: e => Focus.dialog(e.currentTarget), html: svg('timer') + 'Focus' }),
-          h('button', { class: 'btn glass hide-sm', onclick: () => $('#f-pdf').click(), html: svg('pdf') + 'Import PDF' }))),
-      last ? h('button', { class: 'cont', onclick: () => openNotebook(last.id) },
-        h('div', { class: 'thumb', style: { '--cc': last.cover, ...(last.thumb && !last.lock ? { backgroundImage: `url(${last.thumb})` } : { background: last.cover }) } }),
-        h('div', { style: { minWidth: 0 } }, h('small', {}, 'Continue writing'), h('b', {}, last.title),
-          h('span', {}, `${sub ? sub.emoji + ' ' + sub.name + ' · ' : ''}${fmtDate(last.updated)}`)),
-        h('span', { class: 'go', html: svg('arrow') }))
-        : h('div', { class: 'cont-empty' }, h('b', {}, 'Welcome to Inkwell ✍️'), 'Create a notebook or pick a quick-start template below. Everything stays private on this device.'));
+        h('h1', {}, g[1]),
+        h('p', {}, act.length ? `${act.length} notebook${act.length === 1 ? '' : 's'} · ${pagesN} page${pagesN === 1 ? '' : 's'}${st ? ` · ${st}-day streak` : ''}${focusTodayMin() ? ` · ${focusTodayMin()} min focused today` : ''}` : 'Create your first notebook, or open a PDF to annotate.')),
+      h('div', { class: 'hero-btns' },
+        h('button', { class: 'btn hide-sm', onclick: () => $('#f-pdf').click(), html: svg('pdf') + 'Open PDF' }),
+        h('button', { class: 'btn', onclick: e => Focus.dialog(e.currentTarget), html: svg('timer') + 'Focus' }),
+        h('button', { class: 'btn primary', onclick: () => newNotebookDialog(), html: svg('plus') + 'New notebook' })));
     const stats = $('#stats'); stats.innerHTML = '';
-    const SI = {
-      flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
-      book: ICON.book, page: ICON.open, timer: ICON.timer };
-    [['flame', `${st} day${st === 1 ? '' : 's'}`, 'Writing streak', 'rgba(249,115,22,.12)', '#EA580C'],
-      ['book', String(act.length), 'Notebooks', 'rgba(99,102,241,.12)', '#6366F1'],
-      ['page', String(pagesN), 'Pages', 'rgba(16,185,129,.12)', '#059669'],
-      ['timer', `${focusTodayMin()} min`, 'Focused today', 'rgba(236,72,153,.12)', '#DB2777']].forEach(([ic, v, l, t, ti]) =>
-      stats.append(h('div', { class: 'stat' }, h('span', { class: 'si', style: { '--tint': t, '--tint-ink': ti }, html: `<svg class="i" viewBox="0 0 24 24">${SI[ic]}</svg>` }), h('div', {}, h('b', {}, v), h('span', {}, l)))));
+    stats.hidden = !recent.length;
+    if (recent.length) {
+      const row = h('div', { class: 'recent-row' });
+      recent.forEach(nb => row.append(h('button', { class: 'recent', onclick: () => openNotebook(nb.id) },
+        h('span', { class: 'rc-cover', style: { '--cc': nb.cover } }, nb.icon ? h('span', {}, nb.icon) : null),
+        h('span', { class: 'rc-meta' }, h('b', {}, nb.title), h('small', {}, `${fmtDate(nb.updated)} · ${nb.pageIds.length} p.`)))));
+      stats.append(h('h3', { class: 'sec-title' }, 'Jump back in'), row);
+    }
     const quick = $('#quick'); quick.innerHTML = '';
     const row = h('div', { class: 'quick-row' });
     QUICK.forEach(q => {
@@ -937,7 +938,7 @@ function onboarding() {
   const draw = () => {
     const st = ONB[i];
     box.innerHTML = '';
-    box.append(h('div', { class: 'onb-art' }, h('div', { class: 'big' }, st.art)),
+    box.append(h('div', { class: 'onb-art' }, i === 0 ? h('div', { class: 'big logo-big', html: LOGO_SVG }) : h('div', { class: 'big' }, st.art)),
       h('div', { class: 'onb-body' }, h('h2', {}, st.title), h('p', {}, st.text), h('ul', {}, st.list.map(([e, t]) => h('li', {}, h('i', {}, e), t)))),
       h('div', { class: 'onb-foot' }, h('div', { class: 'dots' }, ONB.map((_, k) => h('i', { class: k === i ? 'on' : '' }))), h('div', { class: 'spacer' }),
         i < ONB.length - 1 ? h('button', { class: 'btn ghost', onclick: done }, 'Skip') : null,

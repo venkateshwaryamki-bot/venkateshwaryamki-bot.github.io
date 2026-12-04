@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#F6F6F8"));
+        web.setBackgroundColor(Color.parseColor("#F7F7F5"));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
@@ -287,10 +287,10 @@ public class MainActivity extends Activity {
     private void applyBars(boolean dark) {
         Window w = getWindow();
         if (immersive && !typing) return;
-        int bar = dark ? Color.parseColor("#16161C") : Color.WHITE;
+        int bar = dark ? Color.parseColor("#18181B") : Color.WHITE;
         w.setStatusBarColor(bar);
-        w.setNavigationBarColor(dark ? Color.parseColor("#0D0D11") : Color.parseColor("#F6F6F8"));
-        web.setBackgroundColor(dark ? Color.parseColor("#0D0D11") : Color.parseColor("#F6F6F8"));
+        w.setNavigationBarColor(dark ? Color.parseColor("#111113") : Color.parseColor("#F7F7F5"));
+        web.setBackgroundColor(dark ? Color.parseColor("#111113") : Color.parseColor("#F7F7F5"));
         int flags = w.getDecorView().getSystemUiVisibility();
         if (dark) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR; else flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
         if (Build.VERSION.SDK_INT >= 26) {
