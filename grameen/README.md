@@ -51,7 +51,20 @@ grameen/
 - Rebuild: `cd grameen/android && KS_PASS=... ./build.sh`. This runs `web/build.sh` (esbuild + three) and then aapt/javac/d8/zipalign/apksigner, without Gradle.
 - Play in a browser: open `web/dist/index.html`.
 
-Differences from the Unity build: workers are simulated but not drawn, building collisions are simplified, and there is no audio yet.
+### What you can do in v0.2
+- **Work with your own hands.** The bottom bar holds your tools: hands, hoe, sickle, water can, palm harvesting pole, fertilizer bag and seed bag. A knapsack sprayer can be bought at the fertilizer shop. Pick a tool, walk to a tree or a field patch and press the green button. You see yourself doing the work while a progress bar fills; move the joystick to stop.
+  - **Trees:** pick mosambi, cut palm bunches with the pole, pour water, weed the basin, fertilize, spray.
+  - **Fields:** each field has 64 patches of 8×8 m. You can dig, sow, top-dress, hoe, spray and reap each patch.
+- **Machines.** Hitch at the rack beside the garage: trailer, cultivator, rotavator, seed drill, boom sprayer or harvester. Buy or rent them for a day at the village tractor showroom. Lower an implement and drive over a field, and every patch you cross gets ploughed, sown, sprayed or cut. Each machine has its own working speed and diesel use. Fill the seed drill and boom sprayer at the store, and load the trailer at the store to haul produce to the village.
+- **Physical controls.** Pumps start and stop at the pump houses. Turn the valve wheels in the field by hand (green = open) and lift the canal gates on the field bunds. Fill the water can at taps, cisterns or the canal.
+- **Life on the farm.**
+  - Your wife Sujatha cooks, gives tips and serves meals. Milk and feed the buffalo, then sell the milk at the kirana dairy point.
+  - Villagers walk around the village, and hired workers appear in the orchard from 8 AM to 5 PM.
+  - The Rythu Vedika job board pays for ploughing or harvesting neighbours' fields (N1 and N2). You can also have chai and pick up price gossip.
+- **Customize.** Change clothes and towel or turban at the wardrobe or in FARM ▸ Customize. You can also repaint the tractor (showroom workshop) and the house, paint your farm name board, and buy solar pump panels.
+- **Sound.** A generated Telangana folk tune plays (Mohanam flute, drone, dappu and dolak), and it changes with the time of day and for Bathukamma in October. There are also sound effects and ambience: engine, pump, rain, birds, crickets and cattle.
+  - To use your own music, put `day.mp3`, `evening.mp3` and `night.mp3` into `web/music/` and rebuild (see `web/music/README.txt`).
+- **Telangana touches.** The village has a Kakatiya arch, a Bathukamma temple, the Rythu Vedika, a Mission Bhagiratha tank, palmyra palms, rangoli, tiled roofs, Telugu signboards, and Rythu Bharosa payments on 15 June and 15 December.
 
 ---
 

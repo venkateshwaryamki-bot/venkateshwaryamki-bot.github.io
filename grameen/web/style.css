@@ -71,3 +71,18 @@ button.wide{display:block;width:100%;text-align:left;margin:.3em 0}
 .menucard input{width:100%}
 button.big{display:block;width:100%;padding:.7em;text-align:left;font-size:1.05em;margin:.3em 0}
 @media (max-height:420px){:root{font-size:12px}#menu .title h1{font-size:3em}}
+#toolbar{position:fixed;left:50%;transform:translateX(-50%);bottom:8px;display:flex;gap:.3em;pointer-events:auto;z-index:5;background:rgba(30,22,12,.6);padding:.3em;border-radius:12px}
+#toolbar .tool{display:flex;flex-direction:column;align-items:center;min-width:3.6em;padding:.25em .35em;background:rgba(60,46,28,.9);border:2px solid transparent;border-radius:9px}
+#toolbar .tool span{font-size:1.45em;line-height:1.1}
+#toolbar .tool small{font-size:.62em;white-space:nowrap;max-width:6.5em;overflow:hidden;text-overflow:ellipsis;opacity:.9}
+#toolbar .tool.on{border-color:#ffd54f;background:rgba(46,125,50,.95)}
+#work{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:rgba(20,16,10,.82);color:#fff;padding:.6em 1.2em;border-radius:12px;text-align:center;z-index:6;pointer-events:none;min-width:16em}
+#work b{display:block;margin-bottom:.35em}
+#work small{display:block;opacity:.7;margin-top:.3em;font-size:.7em}
+.bar.wide{width:14em;height:.8em}
+.bar.wide i{background:#ffca28}
+.swatch{width:2.2em;height:2.2em;border-radius:50%;border:3px solid #0004;padding:0;min-width:0}
+.swatch.big{width:2.8em;height:2.8em}
+.swatch.on{border-color:#ffd54f}
+.toast.l3{background:rgba(183,28,28,.95)}
+@media (max-height:420px){#toolbar .tool{min-width:3em}#toolbar .tool span{font-size:1.2em}}

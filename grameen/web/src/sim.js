@@ -69,6 +69,7 @@ export const ITEMS = Object.fromEntries([
   I('groundnut', 'Groundnut pods', 'Produce', 'kg', 0, 72, 1, 'Dry pods', 0.02),
   I('cotton', 'Cotton (kapas)', 'Produce', 'kg', 0, 77, 1, 'Seed cotton', 0.015),
   I('tomato', 'Tomato', 'Produce', 'kg', 0, 12, 1, 'Volatile price', 0.08),
+  I('milk', 'Buffalo milk', 'Produce', 'L', 0, 48, 1, 'Sold to the dairy collection centre', 0.01),
   I('urea', 'Urea (46% N)', 'Fertilizer', 'kg', 266.5 / 45, 0, 45, '45 kg bag – nitrogen'),
   I('dap', 'DAP (18-46-0)', 'Fertilizer', 'kg', 1350 / 50, 0, 50, '50 kg bag – phosphorus'),
   I('mop', 'Potash (MOP)', 'Fertilizer', 'kg', 1700 / 50, 0, 50, '50 kg bag – potassium'),
@@ -95,7 +96,26 @@ const BW = {
   mos: { name: 'Mosambi borewell', cap: 130, yieldLpm: [95, 85, 72, 60, 50, 70, 110, 125, 125, 120, 110, 100] },
 };
 export const ECON = { loanRate: 0.07, leaseRentPerAcre: 15000, wage: 550, transportPerKg: 0.8, commission: 0.06, farmGate: 0.15, tillService: 1800, pumpRepair: 6500 };
-export const MACHINES = { rotavator: { name: 'Rotavator (6 ft)', price: 112000 }, sprayer: { name: 'Tractor sprayer', price: 48000 } };
+export const MACHINES = {
+  trailer: { name: 'Tipping trailer (3 t)', price: 85000, rent: 0, speed: 8, fuel: 0.07, desc: 'Haul produce to the village – no transport charge.' },
+  cultivator: { name: '9-tyne cultivator', price: 42000, rent: 700, speed: 3.2, fuel: 0.14, desc: 'Breaks and ploughs the soil. Fast primary tillage.' },
+  rotavator: { name: 'Rotavator 6 ft', price: 112000, rent: 1400, speed: 2.5, fuel: 0.17, desc: 'Fine tilth: +5% yield on rotavated ground, kills weeds.' },
+  seeddrill: { name: 'Seed drill 9-row', price: 68000, rent: 1000, speed: 3.2, fuel: 0.1, desc: 'Sows in neat rows. Fill the hopper with seed at the store.' },
+  sprayer: { name: 'Boom sprayer 400 L', price: 48000, rent: 800, speed: 4, fuel: 0.08, desc: 'Sprays fields and orchard rows. Fill at the store.' },
+  harvester: { name: 'Tractor-mounted harvester', price: 265000, rent: 3200, speed: 2.2, fuel: 0.2, desc: 'Cuts and threshes ripe field crops.' },
+};
+export const TOOLS = {
+  hands: { name: 'Hands', icon: '✋' },
+  hoe: { name: 'Hoe (paara)', icon: '⛏️', desc: 'Dig and plough patches, weed basins' },
+  sickle: { name: 'Sickle (kodavali)', icon: '🌙', desc: 'Harvest field crops, cut weeds' },
+  can: { name: 'Water can 15 L', icon: '🪣', cap: 15, desc: 'Fill at a tap, cistern or canal' },
+  pole: { name: 'Palm harvesting pole', icon: '🔱', desc: 'Cut ripe oil palm bunches' },
+  bag: { name: 'Fertilizer bag', icon: '👜', cap: 25, desc: 'Fill at the input store' },
+  seedbag: { name: 'Seed bag', icon: '🌱', cap: 30, desc: 'Fill at the input store, broadcast by hand' },
+  sprayer: { name: 'Knapsack sprayer 16 L', icon: '💨', cap: 16, price: 3200, desc: 'Fill with pesticide at the store' },
+};
+export const TRAILER_CAP = 3000, DRILL_CAP = 120, BOOM_CAP = 400;
+export const machineReady = id => id === 'trailer' || !!S.machines[id] || S.rentals[id] === day();
 export const PLOT_SIZE = 63.6;
 
 /* ------------------------------------------------------------------ state */
@@ -345,6 +365,21 @@ export function treeFertilize(t, palm, id) {
   if (!invTake(id, d.kg)) return `Not enough ${ITEMS[id].name} in store (need ${d.label}). Buy at the fertilizer shop.`;
   applyDose(t, d); return `Applied ${d.label} ${ITEMS[id].name}.`;
 }
+export function treeFertCarry(t, palm) {
+  const c = S.carry.fert; if (!c.id || c.kg <= 0) return 'The fertilizer bag is empty – fill it at the input store.';
+  const d = getDose(c.id, palm, t.age); if (c.kg + 1e-6 < d.kg) return `Not enough ${ITEMS[c.id].name} in the bag (need ${d.label}).`;
+  c.kg -= d.kg; applyDose(t, d); return `Applied ${d.label} ${ITEMS[c.id].name} around the basin. Bag: ${c.kg.toFixed(1)} kg left.`;
+}
+export function treeSprayCarry(t, palm) {
+  const c = S.carry.spray; if (!c.chem || c.L < 2) return 'The knapsack sprayer is empty – fill it at the input store.';
+  c.L -= 2;
+  if (palm) { if (c.chem === 'insecticide') t.beetle *= 0.1; else t.budRot *= 0.3; } else if (c.chem === 'insecticide') t.psylla *= 0.1; else { t.canker *= 0.3; t.gum *= 0.6; }
+  t.prot = Math.max(t.prot, day() + 25); return `Sprayed ${ITEMS[c.chem].name}. Protected for 25 days. Tank ${c.L.toFixed(0)} L left.`;
+}
+export function treeSprayBoom(t, palm, chem) {
+  if (palm) { if (chem === 'insecticide') t.beetle *= 0.1; else t.budRot *= 0.3; } else if (chem === 'insecticide') t.psylla *= 0.1; else { t.canker *= 0.3; t.gum *= 0.6; }
+  t.prot = Math.max(t.prot, day() + 25);
+}
 export function treeSpray(t, palm, id) {
   const q = palm ? (id === 'insecticide' ? 0.02 : 0.04) : (id === 'insecticide' ? 0.015 : 0.03);
   if (!invTake(id, q)) return `No ${ITEMS[id].name} in store.`;
@@ -352,11 +387,15 @@ export function treeSpray(t, palm, id) {
   t.prot = Math.max(t.prot, day() + 25); return `Sprayed ${ITEMS[id].name}. Protected for 25 days.`;
 }
 
-/* ------------------------------------------------------------------ fields */
+/* ------------------------------------------------------------------ fields (8×8 tiles of 8 m) */
 const ROOT_MM = 120;
 function plotKc(p) { if (p.stage !== 'Growing' && p.stage !== 'Ready') return 0.25; return lerp(0.45, 1.15, Math.min(1, p.growth * 1.8)) * (p.growth > 0.85 ? 0.8 : 1); }
 export function plotWS(p) { const need = p.crop === 'paddy' ? 0.85 : 0.5; if (p.moisture > 1.05 && p.crop !== 'paddy') return 0.75; return p.moisture >= need ? 1 : p.moisture / need; }
-export const tilledFrac = p => p.tilled.filter(Boolean).length / 64;
+const count = a => a.reduce((n, v) => n + (v ? 1 : 0), 0);
+export const tilledFrac = p => count(p.soil.map(v => v > 0)) / 64;
+export const sownFrac = p => count(p.sown) / 64;
+export const cutFrac = p => { const n = count(p.sown); return n ? count(p.sown.map((v, i) => v && p.cut[i])) / n : 1; };
+export const seedPerTile = c => (c.seedPerAcre * 1) / 64;
 function plotsHour(h, et0, rain) {
   for (const p of S.plots) {
     const et = et0 * plotKc(p) * etWeight(h), sup = p.moisture < 0.3 ? p.moisture / 0.3 : 1;
@@ -366,16 +405,18 @@ function plotsHour(h, et0, rain) {
   }
 }
 export function plotAddWater(p, L) { p.moisture = Math.min(1.3, p.moisture + L / (PLOT_SIZE * PLOT_SIZE) / ROOT_MM); }
+function resetTiles(p) { p.soil.fill(0); p.sown.fill(false); p.cut.fill(false); }
 function plotsDay() {
   const season = seasonOf(month()), w = S.weather;
   for (const p of S.plots) {
     const wg = season === 'Monsoon' ? 1.4 : season === 'Summer' ? 0.2 : 0.7;
     p.weeds = Math.min(100, p.weeds + wg * (p.moisture > 0.35 ? 1.2 : 0.5));
     if (p.stage === 'Fallow' || p.stage === 'Harvested') continue;
-    if (p.stage === 'Tilled') { if (p.weeds > 60) { p.stage = 'Fallow'; p.tilled.fill(false); journal(`${p.name}: weeds took over the ploughed ground. Till again before sowing.`, 2); } continue; }
+    if (p.stage === 'Tilled') { if (p.weeds > 60) { p.stage = 'Fallow'; resetTiles(p); if (p.owner !== 'nbr') journal(`${p.name}: weeds took over the ploughed ground. Till again before sowing.`, 2); } continue; }
     const c = CROPS[p.crop]; if (!c) continue;
     const ws = plotWS(p), nf = clamp01(p.n / (45 * c.nNeed));
     p.n = Math.max(0, p.n - 0.35 * c.nNeed * (p.stage === 'Growing' ? 1 : 0.2));
+    if (p.owner === 'nbr') { if (p.stage === 'Growing') { p.growth = Math.min(1, p.growth + 1 / c.days); if (p.growth >= 1) { p.stage = 'Ready'; p.ready = 0; } } continue; }
     if (p.pest > 0) p.pest = Math.min(100, p.pest + 0.8); else if (R.chance(season === 'Monsoon' ? 0.02 : 0.008)) p.pest = R.range(4, 10);
     if (p.stage === 'Growing') {
       p.growth = Math.min(1, p.growth + 1 / c.days);
@@ -387,31 +428,46 @@ function plotsDay() {
     } else if (p.stage === 'Ready') { p.ready++; if (p.ready > 20) p.yp = Math.max(0.05, p.yp - 0.012); }
   }
 }
-export function plotSow(p, cropId) {
-  const c = CROPS[cropId];
-  if (p.stage !== 'Tilled' || tilledFrac(p) < 0.8) return 'Plough at least 80% of the plot first (rotavator or hired tilling).';
-  if (!c.months.includes(month())) return `${c.name} can't be sown in ${MONTHS[month()]}. Sowing months: ${c.months.map(m => MONTHS[m]).join(', ')}.`;
-  const need = c.seedPerAcre;
-  if (!invTake(c.seed, need)) return `Need ${need} ${ITEMS[c.seed].unit} of ${ITEMS[c.seed].name}. Buy it at the fertilizer shop.`;
-  Object.assign(p, { stage: 'Growing', crop: cropId, sown: day(), growth: 0, yp: 1, health: 100, pest: 0, ready: 0, weeds: Math.min(p.weeds, 10) });
-  return `Sowed ${c.name} on ${p.name}. Harvest in about ${c.days} days.`;
+/** Tillage of one tile. level 1 = cultivated (plough/hoe), 2 = fine tilth (rotavator). */
+export function tillTile(p, k, level) {
+  if (p.stage === 'Growing' || p.stage === 'Ready') return 'crop';
+  if (p.soil[k] >= level) return 'done';
+  p.soil[k] = level; p.weeds = Math.max(0, p.weeds * 0.955 - 0.2);
+  if (p.stage === 'Fallow' || p.stage === 'Harvested') { p.stage = 'Tilled'; p.crop = ''; p.sown.fill(false); p.cut.fill(false); }
+  return null;
 }
-export function plotHarvest(p) {
-  const c = CROPS[p.crop]; if (p.stage !== 'Ready') return null;
-  const kg = c.yieldKg * p.acres * p.yp;
-  invAdd(p.crop, kg); S.stats.cropKg += kg;
-  p.stage = 'Harvested'; p.tilled.fill(false); p.growth = 0;
-  return { kg, crop: c.name };
+export function canSowHere(p, k, cropId) {
+  const c = CROPS[cropId]; if (!c) return 'Choose a crop.';
+  if (p.soil[k] < 1) return 'Plough this patch first.';
+  if (p.sown[k]) return 'Already sown.';
+  if (p.stage === 'Growing' && (p.crop !== cropId || p.growth > 0.12)) return `This plot already has ${CROPS[p.crop].name}.`;
+  if (p.stage === 'Ready') return 'Crop is ready – harvest first.';
+  if (!c.months.includes(month())) return `${c.name} can't be sown in ${MONTHS[month()]} (sow in ${c.months.map(m => MONTHS[m]).join(', ')}).`;
+  return null;
 }
-export function plotFertilize(p) {
-  if (!invTake('urea', 45)) return 'Need one 45 kg bag of urea.';
-  p.n = Math.min(100, p.n + 40); return 'Broadcast 45 kg urea on the plot.';
+/** Sow one tile; the caller has already taken the seed. */
+export function sowTile(p, k, cropId) {
+  if (p.stage !== 'Growing') Object.assign(p, { stage: 'Growing', crop: cropId, sown_d: day(), growth: 0, yp: 1, health: 100, pest: 0, ready: 0, weeds: Math.min(p.weeds, 15) });
+  p.sown[k] = true; p.cut[k] = false;
 }
+/** Harvest one tile. Returns kg (0 for a neighbour's field). */
+export function harvestTile(p, k) {
+  if (p.stage !== 'Ready' || !p.sown[k] || p.cut[k]) return -1;
+  const c = CROPS[p.crop]; p.cut[k] = true;
+  const kg = (c.yieldKg * p.acres * p.yp * (p.soil[k] >= 2 ? 1.05 : 1)) / 64;
+  if (p.owner !== 'nbr') { invAdd(p.crop, kg); S.stats.cropKg += kg; }
+  if (cutFrac(p) >= 1) { if (p.owner !== 'nbr') journal(`${p.name}: harvest complete.`, 1); p.stage = 'Harvested'; resetTiles(p); p.growth = 0; }
+  return p.owner === 'nbr' ? 0 : kg;
+}
+export function weedTile(p) { p.weeds = Math.max(0, p.weeds * 0.955 - 0.15); }
+export function fertTile(p, ureaKg) { p.n = Math.min(100, p.n + (ureaKg / 45) * 40); }
+export function sprayTile(p) { p.pest = Math.max(0, p.pest * 0.965 - 0.05); }
 
 /* ------------------------------------------------------------------ irrigation */
 export function pumpRunning(id) {
   const pm = S.pumps[id], h = Math.floor(hourF());
-  if (pm.broken || !S.power) return false;
+  if (pm.broken) return false;
+  if (!S.power && !(S.upgrades.solar && h >= 9 && h < 16)) return false;
   if (pm.on) return true;
   return pm.auto && (pm.t0 <= pm.t1 ? h >= pm.t0 && h < pm.t1 : h >= pm.t0 || h < pm.t1);
 }
@@ -456,6 +512,18 @@ function marketDay() {
     S.prices[id] = +(it.sell * seasonalFactor(id, m) * S.pmul[id]).toFixed(2);
   }
 }
+export const cargoKg = () => Object.values(S.cargo).reduce((a, b) => a + b, 0);
+export const PRODUCE = () => Object.keys(ITEMS).filter(i => ITEMS[i].sell);
+export function loadCargo() {
+  let room = TRAILER_CAP - cargoKg(), moved = 0;
+  for (const id of PRODUCE()) { const q = Math.min(room, inv(id)); if (q <= 0) continue; invAdd(id, -q); S.cargo[id] = (S.cargo[id] || 0) + q; room -= q; moved += q; }
+  return moved;
+}
+export function unloadCargo() { let moved = 0; for (const [id, q] of Object.entries(S.cargo)) { invAdd(id, q); moved += q; } S.cargo = {}; return moved; }
+export function sellCargo(id) {
+  const q = S.cargo[id] || 0; if (q <= 0) return null;
+  invAdd(id, q); delete S.cargo[id]; return sell(id, q, true);
+}
 export function sellQuote(id, qty, atCentre) {
   const gross = priceOf(id) * qty;
   const fruit = id.startsWith('mosambi'), comm = fruit && atCentre ? gross * ECON.commission : 0;
@@ -467,7 +535,7 @@ export function sell(id, qty, atCentre) {
   qty = Math.min(qty, inv(id)); if (qty <= 0) return null;
   const q = sellQuote(id, qty, atCentre);
   invAdd(id, -qty);
-  const ent = id.startsWith('mosambi') ? 'Mosambi' : id.startsWith('ffb') ? 'Oil palm' : 'Leased land';
+  const ent = id.startsWith('mosambi') ? 'Mosambi' : id.startsWith('ffb') ? 'Oil palm' : id === 'milk' ? 'Dairy' : 'Leased land';
   ledger(q.net, ent, `Sold ${qty.toFixed(0)} kg ${ITEMS[id].name}${atCentre ? '' : ' (farm-gate trader)'}`);
   S.stats.revenue += q.net;
   return q;
@@ -524,11 +592,51 @@ function eventsDay() {
   if (!S.pumps.palm.broken && R.chance(0.002)) { S.pumps.palm.broken = true; journal('The oil palm borewell pump has failed. Repair it at the pump house (₹6,500).', 3); }
   if (R.chance(0.003)) { const id = R.chance(0.5) ? 'mosambi_a' : 'tomato'; S.pmul[id] = (S.pmul[id] || 1) * 1.3; journal(`Market news: ${ITEMS[id].name} prices jump after short arrivals.`, 1); }
   const d = dateOf(day());
+  if (d.d === 15 && (d.m === 5 || d.m === 11)) { const amt = 6000 * 13; ledger(amt, 'General', `Rythu Bharosa ${d.m === 5 ? 'Vanakalam' : 'Yasangi'} support (13 acres)`); journal(`Rythu Bharosa: ₹${fmtMoney(amt)} investment support credited by the Telangana government.`, 1); }
+  spoilage(); jobsDay();
   if (d.d === 1) {
     const interest = (S.loan * ECON.loanRate) / 12;
     if (S.loan > 0) { S.loan += interest; journal(`Bank: ₹${fmtMoney(interest)} interest added to your KCC loan.`, 0); }
     if (d.m === 0 || d.m === 6) { const rent = ECON.leaseRentPerAcre * 6 / 2; ledger(-rent, 'Leased land', 'Half-yearly lease rent (6 acres)'); journal(`Paid ₹${fmtMoney(rent)} half-yearly rent for the leased land.`, 1); }
   }
+}
+function spoilage() {
+  const rates = { milk: 0.5, mosambi_a: 0.992, mosambi_b: 0.992, mosambi_c: 0.99, tomato: 0.96, ffb_low: 0.97 };
+  let ffbWarn = 0;
+  for (const box of [S.inv, S.cargo]) {
+    for (const [id, r] of Object.entries(rates)) if (box[id]) box[id] *= r;
+    if (box.ffb > 1) { const turn = box.ffb * 0.35; box.ffb -= turn; box.ffb_low = (box.ffb_low || 0) + turn; ffbWarn += turn; }
+  }
+  if (ffbWarn > 20) journal(`${ffbWarn.toFixed(0)} kg of stored FFB went over-ripe overnight. Oil palm bunches must reach the collection centre within a day.`, 2);
+}
+/* ---------- panchayat job board (neighbour fields) */
+export const NBR = ['N1', 'N2'];
+function jobsDay() {
+  S.jobs = S.jobs.filter(j => { if (day() > j.due) { journal(`Job expired: ${j.title}. ${j.taken ? 'The farmer is disappointed.' : ''}`, j.taken ? 2 : 0); return false; } return true; });
+  if (S.jobs.length < 2 && R.chance(0.25)) {
+    const free = S.plots.filter(p => p.owner === 'nbr' && !S.jobs.some(j => j.plot === p.id));
+    if (!free.length) return;
+    const p = free[R.int(0, free.length)], harvest = R.chance(0.45), who = ['Ramulu', 'Yadaiah', 'Lakshmi', 'Venkatesh', 'Saroja', 'Mallesh'][R.int(0, 6)];
+    resetTiles(p);
+    if (harvest) { Object.assign(p, { stage: 'Ready', crop: 'paddy', growth: 1, yp: 1, ready: 0, weeds: 15 }); p.soil.fill(1); p.sown.fill(true); }
+    else Object.assign(p, { stage: 'Fallow', crop: '', growth: 0, weeds: 55 });
+    const reward = Math.round((harvest ? 3800 : 2600) * R.range(0.9, 1.25) / 50) * 50;
+    S.jobs.push({ id: `J${S.stats.days}`, plot: p.id, type: harvest ? 'harvest' : 'plough', who, reward, due: day() + R.int(3, 7), taken: false, title: `${harvest ? 'Harvest paddy' : 'Plough'} ${who}'s field ${p.id}` });
+    journal(`Panchayat board: new job – ${S.jobs[S.jobs.length - 1].title} for ₹${fmtMoney(reward)}.`, 0);
+  }
+}
+export function checkJobs() {
+  for (const j of S.jobs.slice()) {
+    if (!j.taken) continue; const p = S.plots.find(q => q.id === j.plot);
+    const done = j.type === 'plough' ? tilledFrac(p) >= 0.9 : p.stage === 'Harvested';
+    if (done) {
+      ledger(j.reward, 'General', `Contract job: ${j.title}`); journal(`${j.who} paid you ₹${fmtMoney(j.reward)} for "${j.title}". Thank you!`, 1);
+      S.jobs = S.jobs.filter(x => x !== j); S.stats.jobs = (S.stats.jobs || 0) + 1;
+      if (j.type === 'plough') { Object.assign(p, { stage: 'Growing', crop: 'maize', growth: 0.02, yp: 1 }); p.sown.fill(true); }
+      return j;
+    }
+  }
+  return null;
 }
 export function takeLoan(a) { S.loan += a; ledger(a, 'General', 'KCC loan drawn'); }
 export function repayLoan(a) { a = Math.min(a, S.loan, S.cash); if (a <= 0) return 0; S.loan -= a; S.cash -= a; S.ledger.unshift({ d: day(), a: -Math.round(a), e: 'General', desc: 'Loan repayment' }); ui.money(-a); return a; }
@@ -563,14 +671,33 @@ function onDay() {
 }
 
 /* ------------------------------------------------------------------ new game */
+function newPlot(id, name, x, z, owner) {
+  return { id, name, owner, x, z, acres: 1, stage: 'Fallow', soil: new Array(64).fill(0), sown: new Array(64).fill(false), cut: new Array(64).fill(false),
+    crop: '', sown_d: -1, growth: 0, health: 100, moisture: 0.35, n: 45, weeds: 40, pest: 0, yp: 1, ready: 0, gate: false };
+}
+/** Upgrades saves from version 1 (tile booleans, no tools/cargo). */
+export function migrate(s) {
+  if (s.v >= 2) return s;
+  for (const p of s.plots) { const old = p.sown; if (!p.soil) { p.soil = (p.tilled || new Array(64).fill(false)).map(t => (t ? 2 : 0)); p.sown = new Array(64).fill(p.stage === 'Growing' || p.stage === 'Ready'); p.cut = new Array(64).fill(false); if (p.sown[0]) p.soil.fill(Math.max(1, p.soil[0])); delete p.tilled; } p.owner = p.owner || 'me'; p.sown_d = typeof old === 'number' ? old : p.sown_d; }
+  if (!s.plots.some(p => p.id === 'N1')) s.plots.push(newPlot('N1', 'Neighbour field N1', -215, -48, 'nbr'), newPlot('N2', 'Neighbour field N2', -149.4, -48, 'nbr'));
+  Object.assign(s, { cargo: s.cargo || {}, jobs: s.jobs || [], rentals: s.rentals || {}, upgrades: s.upgrades || {} });
+  s.tools = s.tools || { hands: 1, hoe: 1, sickle: 1, can: 1, pole: 1, bag: 1, seedbag: 1 };
+  s.carry = s.carry || { water: 0, fert: { id: null, kg: 0 }, seed: { crop: null, kg: 0 }, spray: { chem: null, L: 0 } };
+  s.custom = s.custom || { shirt: s.player.outfit || 0, lower: 0, towel: 1, tractor: 0, walls: 0, sign: s.name };
+  s.tractor.hopper = s.tractor.hopper || { crop: null, kg: 0 }; s.tractor.boom = s.tractor.boom || { chem: null, L: 0 };
+  s.v = 2; return s;
+}
 export function newGame(name, seed = (Date.now() & 0x7fffffff)) {
   S = {
-    v: 1, name, min: dayFromDate(2026, 0, 5) * 1440 + 6 * 60, rng: { s: rngSeed(seed) },
+    v: 2, name, min: dayFromDate(2026, 0, 5) * 1440 + 6 * 60, rng: { s: rngSeed(seed) },
     cash: 250000, loan: 300000, inv: { urea: 90, dap: 50, mop: 50, micro: 5, insecticide: 2, fungicide: 1, diesel: 40, groceries: 14 },
     prices: {}, pmul: {}, journal: [], ledger: [], monthly: {}, byEnt: {}, contracts: [], machines: {}, drought: 0, power: true, powerCut: 0,
     pumps: { palm: { on: false, auto: true, t0: 6, t1: 12, valves: [true, true], today: 0, hours: 0, dead: 0, broken: false }, mos: { on: false, auto: true, t0: 6, t1: 8, valves: [true], today: 0, hours: 0, dead: 0, broken: false } },
     player: { x: 6, z: 4, ry: Math.PI, energy: 100, food: 80, outfit: 0 },
-    tractor: { x: 21, z: -5, ry: 0, fuel: 30, hitch: null, lowered: false },
+    cargo: {}, jobs: [], rentals: {}, upgrades: {}, tools: { hands: 1, hoe: 1, sickle: 1, can: 1, pole: 1, bag: 1, seedbag: 1 },
+    carry: { water: 0, fert: { id: null, kg: 0 }, seed: { crop: null, kg: 0 }, spray: { chem: null, L: 0 } },
+    custom: { shirt: 0, lower: 0, towel: 1, tractor: 0, walls: 0, sign: name },
+    tractor: { x: 21, z: -5, ry: 0, fuel: 30, hitch: null, lowered: false, hopper: { crop: null, kg: 0 }, boom: { chem: null, L: 0 } },
     stats: { mosKg: 0, ffbKg: 0, cropKg: 0, revenue: 0, days: 0 }, mos: [], palms: [], plots: [],
   };
   S.weather = genWeather(day());
@@ -598,9 +725,10 @@ export function newGame(name, seed = (Date.now() & 0x7fffffff)) {
   }
   for (let i = 0; i < 6; i++) {
     const cx = i % 3, cz = Math.floor(i / 3);
-    S.plots.push({ id: `L${i + 1}`, name: `Leased plot L${i + 1}`, x: -215 + cx * (PLOT_SIZE + 2), z: -200 + cz * (PLOT_SIZE + 2), acres: 1, stage: 'Fallow', tilled: new Array(64).fill(false),
-      crop: '', sown: -1, growth: 0, health: 100, moisture: 0.35, n: 45, weeds: 40, pest: 0, yp: 1, ready: 0, gate: false });
+    S.plots.push(newPlot(`L${i + 1}`, `Leased plot L${i + 1}`, -215 + cx * (PLOT_SIZE + 2), -200 + cz * (PLOT_SIZE + 2), 'me'));
   }
+  S.plots.push(newPlot('N1', "Neighbour field N1", -215, -48, 'nbr'), newPlot('N2', "Neighbour field N2", -149.4, -48, 'nbr'));
+  S.plots[6].stage = 'Growing'; S.plots[6].crop = 'maize'; S.plots[6].growth = 0.3; S.plots[6].soil.fill(1); S.plots[6].sown.fill(true);
   marketDay();
   journal(`Welcome to ${name}! 10 acres oil palm, 3 acres mosambi and 6 acres leased canal land. KCC loan ₹3,00,000.`, 1);
   journal('Tip: the mosambi trees carry Mrig-bahar fruit that will mature this month. Harvest it and sell at the village fruit centre.', 0);
