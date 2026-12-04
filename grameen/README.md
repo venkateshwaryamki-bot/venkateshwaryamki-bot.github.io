@@ -73,6 +73,13 @@ grameen/
   - **Around the farm:** hens, a dog, a motorbike, a washing line, coconut and banana plants, marigold pots, dung cakes drying on the store wall and scarecrows in your fields.
   - **Tractor controls:** a steering wheel on the left and pedals on the right: GAS, BRAKE (hold it at a stop to reverse), Cruise to hold the ploughing speed, and Lower/Raise for the implement. The front wheels steer, so you plough by actually turning the tractor at the field ends. The joystick is still available in FARM ▸ Settings.
   - **Sound switches:** the 🔊 button at the top cycles all on → music off → all off. FARM ▸ Settings and the main menu have separate Music and Sounds switches with volume sliders.
+- **v0.4:**
+  - **Story campaign "Matti Bidda" (Son of the Soil):** Ravi returns from an IT job in Hyderabad after his father dies, to save the farm and clear the ₹3 lakh loan. There are 8 chapters (Homecoming, To the Market, Water is Life, Learning the Land, Breaking Ground, A Helping Hand, Harvest Season, Debt Free), each teaching one system and ending with a reward. The finale is the Uttama Rythu award. Scenes are visual-novel style, with portraits for Ravi, Sujatha, Ramulu, Swapna madam (AEO), neighbour Mallesh and Rao garu (bank manager). FARM ▸ Story shows progress and replays chapter intros.
+  - **Quest tracker** under the clock with the chapter goals and 3 daily chores (finish all three for +15 energy and ₹1,000). Tap it to collapse it.
+  - **Ramulu the farmhand:** an old worker with a red towel who feeds the cattle in the morning. After chapter 1, give him one job a day (harvest, weeding, fertiliser, spraying) and watch him work from 8 AM to 5 PM.
+  - **Sujatha takes tasks:** ask her to milk the buffalo and she walks to the shed and does it.
+  - **Detailed characters:** faces with eyes, brows, nose, ears and lips, moustaches or beards, hair, jointed arms and legs with knees and elbows, shirt collars, buttons and pockets, sari pallu with zari border, bangles and bindi. Idle people look around.
+  - **New UI:** a warm soil-and-turmeric theme with a glass HUD (clock, weather, temperature, cash, energy and food bars), speed segments, pill-shaped action buttons, a tractor dashboard, animated toasts and dialogs, and a redesigned main menu and FARM panel.
 - **Telangana touches.** The village has a Kakatiya arch, a Bathukamma temple, the Rythu Vedika, a Mission Bhagiratha tank, palmyra palms, rangoli, tiled roofs, Telugu signboards, and Rythu Bharosa payments on 15 June and 15 December.
 
 ---

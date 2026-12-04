@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import * as G from './sim.js';
 import { W, buildWorld, updateMosambi, updatePalms, updatePlots, updateEnvironment, highlightTile, emitDust, setFarmSign, setWallColor, WALL_COLORS, TRACTOR_COLS } from './world.js';
 import { makePerson, setLook, setTool, animate, SHIRTS, LOWERS, TOWELS } from './chars.js';
+import * as ST from './story.js';
 import { initAudio, resumeAudio, applyVolumes, audioSettings, setMood, sfx, updateLoops } from './audio.js';
 
 const { ITEMS, CROPS, TOOLS, MACHINES, fmtMoney: rs, clamp } = G;
@@ -12,11 +13,12 @@ const SAVE_KEY = i => `grameen_slot${i}`;
 const settings = Object.assign({ quality: 1, speed: 1, ui: 1, musicVol: 0.55, sfxVol: 0.8, music: true, sfx: true, sens: 1, tctl: 'wheel' }, JSON.parse(localStorage.getItem('grameen_settings') || '{}'));
 const saveSettings = () => localStorage.setItem('grameen_settings', JSON.stringify(settings));
 
+let storyAfter = null;
 let mode = 'menu', panel = null, dialog = null, driving = false, camMode = 0;
 const cam = { yaw: 0, pitch: 0.35, dist: 8, mapX: 60, mapZ: 0, mapH: 260 };
 let minuteAcc = 0, visAcc = 0, lastDay = -1, target = null, mapPick = null, tool = 'hands', work = null, walkT = 0, lastStep = 0;
 const joy = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, look = { id: null, x: 0, y: 0 }, pinch = { d: 0 }, keys = {};
-const people = { villagers: [], workers: [], family: null };
+const people = { villagers: [], workers: [], family: null, ramulu: null };
 
 /* ================================================================== boot */
 document.documentElement.style.setProperty('--ui', settings.ui);
@@ -28,6 +30,7 @@ G.ui.money = a => { if (mode !== 'play') return; const el = document.createEleme
 const firstGesture = () => { initAudio(audioCfg()); resumeAudio(); };
 window.addEventListener('pointerdown', firstGesture, { capture: true });
 window.addEventListener('keydown', firstGesture, { capture: true });
+ST.initStory({ say: (lines, title, te, outro) => storyScene(lines, title, te, outro), toast: (t, l) => toast(t, l), changed: () => renderHud() });
 showMenu();
 
 function startGame(fresh, name, slot = 0) {
@@ -43,13 +46,15 @@ function startGame(fresh, name, slot = 0) {
   lastDay = G.day(); updateMosambi(false); updatePalms(false); updatePlots(); refreshStoreVisuals(); updateValves();
   $('#hud').classList.remove('hidden'); $('#controls').classList.remove('hidden');
   renderUI();
-  if (fresh) openDialog('Welcome to GRAMEEN', `<p>You wake at 6:00 AM in your farmhouse near Mahabubnagar, Telangana. Everything here is done <b>with your own hands</b> or with your machines.</p>
+  ST.storyState(); ST.daily();
+  if (fresh) storyAfter = () => openDialog('How to play', `<p>You wake at 6:00 AM in your farmhouse near Mahabubnagar, Telangana. Everything here is done <b>with your own hands</b> or with your machines.</p>
     <ul><li><b>Move:</b> left thumb. <b>Look:</b> drag the right side. <b>Pinch</b> to zoom.</li>
     <li><b>Tools</b> (bottom bar): hoe, sickle, water can, palm pole, fertilizer bag, seed bag. Pick one, walk up to a tree or a field patch and press the green button – you will see yourself working.</li>
     <li>Fill the fertilizer and seed bags at the <b>store</b> (west of the house) and the water can at any tap, cistern or the canal.</li>
     <li>The <b>tractor</b> is at the garage. Hitch the trailer or an implement at the rack, lower it with the button and drive over a field.</li>
     <li><b>FARM</b> = your phone/office. <b>MAP</b> = quick travel.</li></ul>
     <p>First jobs: pick the <b>ripe mosambi</b> (east of the house), cut <b>orange palm bunches</b> with the pole (north), load them into the trailer and sell in the village. FFB spoils within a day!</p>`);
+  setTimeout(() => ST.check(), 400);
 }
 function applyCustom() {
   const c = st().custom, look = { shirt: SHIRTS[c.shirt % SHIRTS.length], lower: LOWERS[c.lower % LOWERS.length][1], lowerIdx: c.lower % LOWERS.length, towelIdx: c.towel % TOWELS.length };
@@ -63,7 +68,7 @@ function showMenu() {
   mode = 'menu'; $('#drivepad').classList.add('hidden'); document.body.classList.remove('wheelpad'); $('#hud').classList.add('hidden'); $('#controls').classList.add('hidden'); $('#toolbar').classList.add('hidden'); $('#work').classList.add('hidden');
   const slots = [0, 1, 2, 3].map(i => { const r = localStorage.getItem(SAVE_KEY(i)); if (!r) return null; try { const s = JSON.parse(r); return { i, name: s.name, date: G.fmtDate(Math.floor(s.min / 1440)), cash: s.cash }; } catch { return null; } }).filter(Boolean);
   $('#menu').classList.remove('hidden');
-  $('#menu').innerHTML = `<div class="title"><h1>GRAMEEN</h1><h2>The Farm Life Simulator</h2><p class="te">గ్రామీణ్ – వ్యవసాయ జీవితం</p><p class="tag">Build Your Land. Grow Your Legacy.</p></div>
+  $('#menu').innerHTML = `<div class="title"><h1>GRAMEEN</h1><h2>The Farm Life Simulator</h2><p class="te">గ్రామీణ్ – వ్యవసాయ జీవితం</p><p class="tag">Build Your Land. Grow Your Legacy.</p><p class="blurb"><b>Matti Bidda – Son of the Soil.</b> Ravi left his IT job in Hyderabad and came home. Appa\'s 13 acres, a leased canal field, a ₹3 lakh loan, old Ramulu by the shed and Amma\'s blessings. Can you make the land pay again?</p></div>
   <div class="menucard">
     ${slots.length ? `<h3>Continue</h3>${slots.map(s => `<button class="big" data-act="load:${s.i}">${s.i === 0 ? 'Autosave' : 'Slot ' + s.i}: ${esc(s.name)}<small>${s.date} · ₹${rs(s.cash)}</small></button>`).join('')}` : ''}
     <h3>New farm</h3>
@@ -94,6 +99,7 @@ function loop() {
     updatePeople(dt, t);
     visAcc += dt;
     if (G.day() !== lastDay) { lastDay = G.day(); updateMosambi(false); updatePalms(false); autosave(); }
+    if (visAcc > 1.5 && !dialog && !panel && !work) ST.check();
     if (visAcc > 1.5) { visAcc = 0; updatePlots(); updateMosambi(false); updatePalms(false); refreshStoreVisuals(); updateValves(); renderHud(); renderToolbar(); if (!paused && !work) renderActions(); }
     if (camMode !== 2) updateCamera(dt);
     const focus = camMode === 2 ? { x: cam.mapX, z: cam.mapZ } : (driving ? W.tractor.position : W.player.position);
@@ -181,7 +187,7 @@ function setupDrivePad() {
   }
 }
 setupDrivePad();
-if (location.hash === '#debug') window.__g = { G, W, drv, keys, runAction: a => runAction(a) };
+if (location.hash === '#debug') window.__g = { G, W, drv, keys, runAction: a => runAction(a), people, ST };
 function driveTractor(dt) {
   const T = st().tractor;
   let [steer, thr] = joyInput();
@@ -245,20 +251,20 @@ function implementWork() {
     if (h === 'cultivator' || h === 'rotavator') {
       const r = G.tillTile(p, k, h === 'rotavator' ? 2 : 1);
       if (r === 'crop') say(`${p.name} has a standing crop – raise the implement!`);
-      else if (!r) { changed = true; if (G.tilledFrac(p) >= 0.8 && !p._told) { p._told = true; toast(`${p.name}: ploughed – ready to sow.`, 1); } }
+      else if (!r) { changed = true; ST.ev('plough'); if (G.tilledFrac(p) >= 0.8 && !p._told) { p._told = true; toast(`${p.name}: ploughed – ready to sow.`, 1); } }
     } else if (h === 'seeddrill') {
       const hp = T.hopper;
       if (!hp.crop || hp.kg <= 0) say('The seed drill hopper is empty – fill it at the store.');
-      else { const e = G.canSowHere(p, k, hp.crop), need = G.seedPerTile(CROPS[hp.crop]); if (!e && hp.kg + 1e-6 >= need) { hp.kg -= need; G.sowTile(p, k, hp.crop); changed = true; } else if (e && e !== 'Already sown.') say(e); }
+      else { const e = G.canSowHere(p, k, hp.crop), need = G.seedPerTile(CROPS[hp.crop]); if (!e && hp.kg + 1e-6 >= need) { hp.kg -= need; G.sowTile(p, k, hp.crop); changed = true; ST.ev('sow'); } else if (e && e !== 'Already sown.') say(e); }
     } else if (h === 'sprayer') {
       const b = T.boom;
       if (!b.chem || b.L < 6) say('The boom sprayer tank is empty – fill it at the store.');
       else if ((p.stage === 'Growing' || p.stage === 'Ready') && p.sown[k]) { p._spr = p._spr || []; if (p._spr[k] !== G.day()) { p._spr[k] = G.day(); b.L -= 6; G.sprayTile(p); } }
     } else if (h === 'harvester') {
       const r = G.harvestTile(p, k);
-      if (r >= 0) { changed = true; } else if (p.stage === 'Growing') say(`${p.name} is not ready yet (${pct(p.growth)} grown).`);
+      if (r >= 0) { changed = true; ST.ev('reap'); } else if (p.stage === 'Growing') say(`${p.name} is not ready yet (${pct(p.growth)} grown).`);
     }
-    if (changed) { updatePlots(); const j = G.checkJobs(); if (j) toast(`Job done! ${j.who} paid ₹${rs(j.reward)}.`, 1); }
+    if (changed) { updatePlots(); const j = G.checkJobs(); if (j) { ST.ev('job_done'); toast(`Job done! ${j.who} paid ₹${rs(j.reward)}.`, 1); } }
   }
   if (h === 'sprayer' && T.boom.chem && T.boom.L >= 3) {
     for (const tr of nearTrees(ip.x, ip.z, 4.5)) { if (tr.obj._boom === G.day()) continue; tr.obj._boom = G.day(); T.boom.L -= 3; G.treeSprayBoom(tr.obj, tr.kind === 'palm', T.boom.chem); if (T.boom.L < 3) break; }
@@ -397,6 +403,7 @@ function findTarget() {
   }
   for (const [id, a] of Object.entries(W.anchors)) { const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < 2.6 && d < bd) { bd = d; best = { kind: 'anchor', id, obj: a }; } }
   if (people.family) { const f = people.family.position, d = Math.hypot(f.x - p.x, f.z - p.z); if (d < 2.4 && d < bd) { bd = d; best = { kind: 'family', obj: people.family }; } }
+  if (people.ramulu) { const r = people.ramulu.position, d = Math.hypot(r.x - p.x, r.z - p.z); if (d < 2.4 && d < bd) { bd = d; best = { kind: 'ramulu', obj: people.ramulu }; } }
   const td = Math.hypot(W.tractor.position.x - p.x, W.tractor.position.z - p.z); if (td < 3.5 && td < bd) { bd = td; best = { kind: 'tractor', obj: W.tractor }; }
   if (!best) best = nearestTree(p.x, p.z, 3.2);
   if (!best) { const ta = tileAt(p.x, p.z); if (ta) best = { kind: 'tile', obj: ta.p, k: ta.k }; }
@@ -442,7 +449,7 @@ function updateWork(dt, t) {
     work = null; $('#work').classList.add('hidden');
     st().player.energy = Math.max(0, st().player.energy - w.energy); G.advanceMinutes(w.mins);
     const msg = w.fn(); if (msg) toast(msg, 0);
-    const j = G.checkJobs(); if (j) toast(`Job done! ${j.who} paid ₹${rs(j.reward)}.`, 1);
+    const j = G.checkJobs(); if (j) { ST.ev('job_done'); toast(`Job done! ${j.who} paid ₹${rs(j.reward)}.`, 1); }
     setTool(W.player, tool === 'hands' ? null : tool);
     updateMosambi(false); updatePalms(false); updatePlots(); refreshStoreVisuals(); updateValves(); renderUI();
   }
@@ -479,7 +486,8 @@ function actionsFor(t) {
     a.push(A('plotinfo', mine ? 'Field details' : 'Whose field?'));
     return sortTool(a);
   }
-  if (t.kind === 'family') return [A('talk', '💬 Talk to Sujatha', 'primary'), A('askmeal', '🍛 Ask for a meal')];
+  if (t.kind === 'family') return [A('talk', '💬 Talk to Sujatha', 'primary'), A('askmeal', '🍛 Ask for a meal'), ...(P.milked !== G.day() && !(P.sujTask && P.sujTask.day === G.day()) ? [A('sujmilk', '🥛 Ask her to milk the buffalo')] : [])];
+  if (t.kind === 'ramulu') return [A('talkramulu', '💬 Talk to Ramulu', ST.ramuluUnlocked() ? '' : 'primary'), ...(ST.ramuluUnlocked() ? [A('dlg:ramulu', P.contracts.some(c => c.ramulu) ? '📋 Today\'s job (assigned)' : '📋 Give Ramulu a job', 'primary')] : [])];
   if (t.kind === 'tractor') {
     if (driving) { const a = [A('exit', 'Get out')]; if (P.tractor.hitch && P.tractor.hitch !== 'trailer' && settings.tctl !== 'wheel') a.unshift(A('lower', P.tractor.lowered ? `Raise ${MACHINES[P.tractor.hitch].name.split(' ')[0]}` : `Lower ${MACHINES[P.tractor.hitch].name.split(' ')[0]} – start work`, 'primary')); return a; }
     return [A('drive', '🚜 Drive tractor', 'primary'), A('tinfo', 'Tractor info')];
@@ -555,22 +563,22 @@ function runAction(act) {
     case 'tinfo': openDialog('Tractor – 45 HP', tractorHtml()); return;
     case 'inspect': openDialog(t.kind === 'mos' ? `Mosambi ${t.obj.id}` : `Oil palm ${t.obj.id}`, treeHtml(t)); return;
     // ---------------- hand work on trees
-    case 'mharvest': startWork(`Picking mosambi from ${t.obj.id}`, 4, 'pick', 45, 10, () => { const r = G.mosHarvest(t.obj); return r ? `Picked ${r.fruits} fruit = ${r.kg.toFixed(1)} kg (A ${r.a.toFixed(0)} · B ${r.b.toFixed(0)} · C ${r.c.toFixed(0)} kg) → crates at the store.` : 'Nothing to pick.'; }, 'pick'); return;
-    case 'pharvest': if (!needTool('pole')) return; startWork(`Cutting bunches on ${t.obj.id}`, 4.5, 'pole', 15, 7, () => { const r = G.palmHarvest(t.obj); sfx.thud(); return r ? `Cut ${r.bunches} bunch(es) = ${r.kg.toFixed(1)} kg FFB → produce store. Sell within a day!` : 'No ripe bunches.'; }, 'chop'); return;
-    case 'pour': if (!needTool('can')) return; if (P.carry.water < 15) return toast('!The can is empty. Fill it at a tap, cistern or the canal.', 2); startWork('Watering the basin', 2.2, 'can', 8, 2, () => { P.carry.water -= 15; if (t.kind === 'mos') G.mosAddWater(t.obj, 15); else G.palmAddWater(t.obj, 15); return `Poured 15 L. Soil water now ${pct(t.obj.moisture)}.`; }, 'pour'); return;
-    case 'weed': if (!needTool('hoe')) return; startWork('Weeding the basin', 3.2, 'hoe', 20, 5, () => { const w = t.obj.weeds; t.obj.weeds = 0; return `Basin weeded (weeds ${w.toFixed(0)}% → 0%).`; }, 'hoe'); return;
-    case 'fert': if (!needTool('bag')) return; if (!P.carry.fert.id || P.carry.fert.kg <= 0) return toast('!The fertilizer bag is empty – fill it at the store.', 2); startWork('Applying fertilizer in a ring', 2.2, 'bag', 5, 2, () => G.treeFertCarry(t.obj, t.kind === 'palm'), 'sow'); return;
+    case 'mharvest': startWork(`Picking mosambi from ${t.obj.id}`, 4, 'pick', 45, 10, () => { const r = G.mosHarvest(t.obj); if (r) ST.ev('pick_mos'); return r ? `Picked ${r.fruits} fruit = ${r.kg.toFixed(1)} kg (A ${r.a.toFixed(0)} · B ${r.b.toFixed(0)} · C ${r.c.toFixed(0)} kg) → crates at the store.` : 'Nothing to pick.'; }, 'pick'); return;
+    case 'pharvest': if (!needTool('pole')) return; startWork(`Cutting bunches on ${t.obj.id}`, 4.5, 'pole', 15, 7, () => { const r = G.palmHarvest(t.obj); if (r) ST.ev('cut_ffb', r.bunches); sfx.thud(); return r ? `Cut ${r.bunches} bunch(es) = ${r.kg.toFixed(1)} kg FFB → produce store. Sell within a day!` : 'No ripe bunches.'; }, 'chop'); return;
+    case 'pour': if (!needTool('can')) return; if (P.carry.water < 15) return toast('!The can is empty. Fill it at a tap, cistern or the canal.', 2); startWork('Watering the basin', 2.2, 'can', 8, 2, () => { P.carry.water -= 15; ST.ev('water_tree'); if (t.kind === 'mos') G.mosAddWater(t.obj, 15); else G.palmAddWater(t.obj, 15); return `Poured 15 L. Soil water now ${pct(t.obj.moisture)}.`; }, 'pour'); return;
+    case 'weed': if (!needTool('hoe')) return; startWork('Weeding the basin', 3.2, 'hoe', 20, 5, () => { const w = t.obj.weeds; t.obj.weeds = 0; ST.ev('weed'); return `Basin weeded (weeds ${w.toFixed(0)}% → 0%).`; }, 'hoe'); return;
+    case 'fert': if (!needTool('bag')) return; if (!P.carry.fert.id || P.carry.fert.kg <= 0) return toast('!The fertilizer bag is empty – fill it at the store.', 2); startWork('Applying fertilizer in a ring', 2.2, 'bag', 5, 2, () => { const m = G.treeFertCarry(t.obj, t.kind === 'palm'); if (!String(m).startsWith('!')) ST.ev('fert_tree'); return m; }, 'sow'); return;
     case 'tspray': if (!needTool('sprayer')) return; if (!P.carry.spray.chem) return toast('!The knapsack sprayer is empty – fill it at the store.', 2); startWork('Spraying the tree', 2.8, 'sprayer', 8, 3, () => G.treeSprayCarry(t.obj, t.kind === 'palm'), 'spray'); return;
     // ---------------- hand work on field patches
-    case 'dig': if (!needTool('hoe')) return; startWork('Digging the patch with the hoe', 3.5, 'hoe', 45, 6, () => { G.tillTile(t.obj, t.k, 1); return `Patch dug (${pct(G.tilledFrac(t.obj))} of ${t.obj.id} ploughed). A tractor does this 30× faster.`; }, 'hoe'); return;
+    case 'dig': if (!needTool('hoe')) return; startWork('Digging the patch with the hoe', 3.5, 'hoe', 45, 6, () => { G.tillTile(t.obj, t.k, 1); ST.ev('dig'); return `Patch dug (${pct(G.tilledFrac(t.obj))} of ${t.obj.id} ploughed). A tractor does this 30× faster.`; }, 'hoe'); return;
     case 'hoeweed': if (!needTool('hoe')) return; startWork('Hoeing out weeds', 3, 'hoe', 30, 5, () => { G.weedTile(t.obj); return `Weeds in ${t.obj.id}: ${t.obj.weeds.toFixed(0)}%.`; }, 'hoe'); return;
     case 'sowtile': {
       if (!needTool('seedbag')) return; const sd = P.carry.seed; if (!sd.crop) return toast('!The seed bag is empty – fill it at the input store.', 2);
       const e = G.canSowHere(t.obj, t.k, sd.crop); if (e) return toast('!' + e, 2);
       const need = G.seedPerTile(CROPS[sd.crop]); if (sd.kg + 1e-6 < need) return toast(`!Not enough seed in the bag (need ${need.toFixed(2)}).`, 2);
-      startWork(`Sowing ${CROPS[sd.crop].name} by hand`, 2.6, 'seedbag', 20, 3, () => { sd.kg -= need; G.sowTile(t.obj, t.k, sd.crop); if (sd.kg < 1e-3) sd.crop = null; return `Sown. ${pct(G.sownFrac(t.obj))} of ${t.obj.id} sown.`; }, 'sow'); return;
+      startWork(`Sowing ${CROPS[sd.crop].name} by hand`, 2.6, 'seedbag', 20, 3, () => { sd.kg -= need; G.sowTile(t.obj, t.k, sd.crop); ST.ev('sow'); if (sd.kg < 1e-3) sd.crop = null; return `Sown. ${pct(G.sownFrac(t.obj))} of ${t.obj.id} sown.`; }, 'sow'); return;
     }
-    case 'reap': if (!needTool('sickle')) return; startWork('Cutting the crop with the sickle', 3.8, 'sickle', 50, 7, () => { const crop = CROPS[t.obj.crop]?.name || ''; const kg = G.harvestTile(t.obj, t.k); return kg > 0 ? `Harvested ${kg.toFixed(0)} kg ${crop} → store.` : kg === 0 ? 'Cut and stacked for the neighbour.' : 'Nothing to cut.'; }, 'cut'); return;
+    case 'reap': if (!needTool('sickle')) return; startWork('Cutting the crop with the sickle', 3.8, 'sickle', 50, 7, () => { const crop = CROPS[t.obj.crop]?.name || ''; const kg = G.harvestTile(t.obj, t.k); if (kg >= 0) ST.ev('reap'); return kg > 0 ? `Harvested ${kg.toFixed(0)} kg ${crop} → store.` : kg === 0 ? 'Cut and stacked for the neighbour.' : 'Nothing to cut.'; }, 'cut'); return;
     case 'topdress': startWork('Broadcasting urea', 2, 'bag', 10, 2, () => { const q = 45 / 64; if (P.carry.fert.kg < q) return '!Bag is empty.'; P.carry.fert.kg -= q; G.fertTile(t.obj, q); return `Top-dressed ${q.toFixed(1)} kg urea. Field N ${t.obj.n.toFixed(0)}.`; }, 'sow'); return;
     case 'pspray': startWork('Spraying the crop', 2.5, 'sprayer', 15, 3, () => { const c = P.carry.spray; if (!c.chem || c.L < 4) return '!Sprayer tank empty.'; c.L -= 4; G.sprayTile(t.obj); if (c.L < 1) c.chem = null; return `Sprayed. Pest pressure ${t.obj.pest.toFixed(0)}%.`; }, 'spray'); return;
     case 'plotinfo': openDialog(t.obj.name, plotHtml(t.obj)); return;
@@ -579,45 +587,50 @@ function runAction(act) {
     // ---------------- home & yard
     case 'sleep': { const h = G.hourF(); const mins = Math.round((h >= 6 ? 30 - h : 6 - h) * 60); G.advanceMinutes(mins); P.player.energy = Math.min(100, 40 + (mins / 60) * 9); updateMosambi(false); updatePalms(false); updatePlots(); autosave(); toast(`Slept ${Math.round(mins / 60)} hours. Game saved. ${G.fmtDate(G.day())}.`, 1); renderUI(); return; }
     case 'nap': G.advanceMinutes(120); P.player.energy = Math.min(100, P.player.energy + 20); renderUI(); toast('Napped for 2 hours.', 0); return;
-    case 'cook': if (G.inv('groceries') < 1) return toast('!No groceries. Buy some at the kirana store in the village.', 2); startWork('Cooking rice, dal and curry', 3, 'hands', 40, 0, () => { G.invTake('groceries', 1); P.player.food = Math.min(100, P.player.food + 55); P.player.energy = Math.min(100, P.player.energy + 10); return 'Ate a hot meal. Food +55.'; }); return;
-    case 'askmeal': if (!G.invTake('groceries', 1)) return toast('Sujatha: "There is nothing in the kitchen – please bring groceries from the kirana."', 2); G.advanceMinutes(30); P.player.food = Math.min(100, P.player.food + 60); P.player.energy = Math.min(100, P.player.energy + 12); toast('Sujatha served jonna rotte, pappu and pachi pulusu. Food +60.', 1); renderHud(); return;
-    case 'talk': openDialog('Sujatha', `<p>${familyLine()}</p>`); return;
+    case 'cook': if (G.inv('groceries') < 1) return toast('!No groceries. Buy some at the kirana store in the village.', 2); startWork('Cooking rice, dal and curry', 3, 'hands', 40, 0, () => { G.invTake('groceries', 1); P.player.food = Math.min(100, P.player.food + 55); ST.ev('eat'); P.player.energy = Math.min(100, P.player.energy + 10); return 'Ate a hot meal. Food +55.'; }); return;
+    case 'askmeal': if (!G.invTake('groceries', 1)) return toast('Sujatha: "There is nothing in the kitchen – please bring groceries from the kirana."', 2); G.advanceMinutes(30); P.player.food = Math.min(100, P.player.food + 60); ST.ev('eat'); P.player.energy = Math.min(100, P.player.energy + 12); toast('Sujatha served jonna rotte, pappu and pachi pulusu. Food +60.', 1); renderHud(); return;
+    case 'talk': storyScene([{ who: 'sujatha', text: familyLine() }], 'Sujatha', ''); return;
+    case 'talkramulu': ST.ev('talk_ramulu'); storyScene([{ who: 'ramulu', text: ramuluLine() }], 'Ramulu', ''); return;
+    case 'ramulujob': { if (P.contracts.some(c => c.ramulu)) return; G.hire(arg, 1, 1); P.contracts[P.contracts.length - 1].ramulu = true; ST.ev('assign_ramulu'); closeDialog(); toast(`Ramulu: "${G.hourF() < 17 ? 'I am going now, dora.' : 'I will start at 8 tomorrow, dora.'}" (${G.JOBS[arg].name})`, 1); return; }
+    case 'sujmilk': P.sujTask = { type: 'milk', day: G.day() }; toast('Sujatha: "I\'ll do it – you look after the fields."', 0); renderActions(); return;
+    case 'questtoggle': settings.questMin = !settings.questMin; saveSettings(); renderHud(); return;
+    case 'replay': { const ch = ST.chapter(); if (ch) { closePanel(); storyScene(ch.intro, `Chapter ${ST.storyState().ch + 1} · ${ch.title}`, ch.te); } return; }
     case 'fillcan': case 'fillcanal':
       if (!needTool('can')) return;
       if (cmd === 'fillcanal' && t.kind === 'tile' && !(t.obj.gate && G.canalFlowing())) return toast('!No water in the field channel – open the canal gate on a flowing day, or use a tap or cistern.', 2);
       startWork('Filling the water can', 1.5, 'can', 3, 0, () => { P.carry.water = 15; return 'Can full: 15 L.'; }, 'pour'); return;
-    case 'milk': if (P.milked === G.day()) return toast('The buffalo was already milked today.', 0); startWork('Milking the buffalo', 3.5, 'hands', 25, 3, () => { P.milked = G.day(); const L = 5 + (P.fedDay >= G.day() - 1 ? 3 : 0); G.invAdd('milk', L); sfx.moo(); return `Milked ${L} L. Sell it at the dairy point (kirana) – it sours in a day.`; }); return;
+    case 'milk': if (P.milked === G.day()) return toast('The buffalo was already milked today.', 0); startWork('Milking the buffalo', 3.5, 'hands', 25, 3, () => { P.milked = G.day(); ST.ev('milk'); const L = 5 + (P.fedDay >= G.day() - 1 ? 3 : 0); G.invAdd('milk', L); sfx.moo(); return `Milked ${L} L. Sell it at the dairy point (kirana) – it sours in a day.`; }); return;
     case 'feed': startWork('Feeding fodder', 2, 'hands', 10, 2, () => { P.fedDay = G.day(); return 'The cattle are fed. Well-fed buffalo give more milk.'; }); return;
     case 'refuel': { const need = 60 - P.tractor.fuel, q = Math.min(need, G.inv('diesel')); if (Math.hypot(W.tractor.position.x - 17.6, W.tractor.position.z) > 12) return toast('!Park the tractor next to the drums first.', 2); if (q <= 0) return toast(need <= 0 ? 'Tank is full.' : '!No diesel in the drums.', 2); G.invTake('diesel', q); P.tractor.fuel += q; toast(`Filled ${q.toFixed(1)} L. Tank ${P.tractor.fuel.toFixed(0)} L.`, 1); renderHud(); return; }
     case 'fuelup': { const need = 60 - P.tractor.fuel; if (Math.hypot(W.tractor.position.x - W.anchors.fuel.x, W.tractor.position.z - W.anchors.fuel.z) > 14) return toast('!Bring the tractor to the pump.', 2); if (need <= 0) return toast('Tank is full.', 0); if (!G.spend(need * ITEMS.diesel.buy, 'General', `Diesel ${need.toFixed(0)} L (tractor)`)) return toast('!Not enough cash.', 2); P.tractor.fuel = 60; toast(`Filled ${need.toFixed(1)} L diesel.`, 1); renderHud(); return; }
     case 'hitch': P.tractor.hitch = arg; P.tractor.lowered = false; placeTractor(); sfx.thud(); toast(`Hitched the ${MACHINES[arg].name}. ${arg === 'trailer' ? 'Load produce at the store.' : 'Lower it with the green button when you are on the field.'}`, 1); renderUI(); return;
     case 'unhitch': P.tractor.hitch = null; P.tractor.lowered = false; placeTractor(); sfx.thud(); renderUI(); return;
-    case 'loadtrailer': { const m = G.loadCargo(); toast(m > 0 ? `Loaded ${m.toFixed(0)} kg into the trailer. Drive to the village to sell.` : 'Nothing to load (or the trailer is full).', m > 0 ? 1 : 0); G.advanceMinutes(Math.ceil(m / 100) * 2); refreshStoreVisuals(); renderUI(); return; }
+    case 'loadtrailer': { const m = G.loadCargo(); if (m > 0) ST.ev('load_trailer'); toast(m > 0 ? `Loaded ${m.toFixed(0)} kg into the trailer. Drive to the village to sell.` : 'Nothing to load (or the trailer is full).', m > 0 ? 1 : 0); G.advanceMinutes(Math.ceil(m / 100) * 2); refreshStoreVisuals(); renderUI(); return; }
     case 'unloadtrailer': { const m = G.unloadCargo(); toast(`Unloaded ${m.toFixed(0)} kg into the store.`, 0); refreshStoreVisuals(); renderUI(); return; }
     // ---------------- irrigation
-    case 'pump': { const pm = P.pumps[arg]; pm.on = !pm.on; sfx.switch(); if (pm.on && !P.power) toast('Power cut – the motor will start when power returns.', 2); else toast(pm.on ? 'Motor started.' : (pm.auto ? `Motor stopped (the timer still runs ${pm.t0}:00–${pm.t1}:00).` : 'Motor stopped.'), 0); renderActions(); return; }
+    case 'pump': { const pm = P.pumps[arg]; pm.on = !pm.on; if (pm.on) ST.ev('pump_on'); sfx.switch(); if (pm.on && !P.power) toast('Power cut – the motor will start when power returns.', 2); else toast(pm.on ? 'Motor started.' : (pm.auto ? `Motor stopped (the timer still runs ${pm.t0}:00–${pm.t1}:00).` : 'Motor stopped.'), 0); renderActions(); return; }
     case 'repair': if (!G.spend(G.ECON.pumpRepair, arg === 'mos' ? 'Mosambi' : 'Oil palm', 'Pump motor rewinding')) return toast('!Not enough cash.', 2); G.advanceMinutes(180); P.pumps[arg].broken = false; toast('The mechanic rewound the motor. Pump works again.', 1); renderActions(); return;
     case 'pumppanel': openDialog(arg === 'mos' ? 'Mosambi pump – starter panel' : 'Oil palm pump – starter panel', pumpHtml(arg)); return;
     case 'pset': { const [k, f, v] = arg.split('|'); const pm = P.pumps[k]; if (f === 'auto') pm.auto = !pm.auto; else pm[f] = (pm[f] + +v + 24) % 24; setDialogBody(pumpHtml(k)); return; }
-    case 'valve': startWork('Turning the valve wheel', 1.6, 'hands', 3, 1, () => { if (arg === 'valve_mos') P.pumps.mos.valves[0] = !P.pumps.mos.valves[0]; else { const i = +arg.slice(-1); P.pumps.palm.valves[i] = !P.pumps.palm.valves[i]; } return valveState(arg) ? 'Valve opened – water flows to this block when the pump runs.' : 'Valve closed.'; }); return;
+    case 'valve': startWork('Turning the valve wheel', 1.6, 'hands', 3, 1, () => { if (arg === 'valve_mos') P.pumps.mos.valves[0] = !P.pumps.mos.valves[0]; else { const i = +arg.slice(-1); P.pumps.palm.valves[i] = !P.pumps.palm.valves[i]; } ST.ev('valve'); return valveState(arg) ? 'Valve opened – water flows to this block when the pump runs.' : 'Valve closed.'; }); return;
     case 'gate': startWork('Lifting the canal gate', 2, 'hands', 5, 2, () => { const p = P.plots[+arg]; p.gate = !p.gate; updatePlots(); return p.gate ? (G.canalSeason() ? `${p.id} gate open. Water flows on your warabandi days.` : 'Gate open, but the canal is closed this month.') : `${p.id} gate closed.`; }); return;
     // ---------------- shops, market
     case 'sellat': openDialog({ fruit: 'Fruit Centre', opc: 'Oil Palm Collection Centre', yard: 'Market Yard', dairy: 'Dairy collection point' }[arg], sellHtml(arg)); return;
-    case 'sellc': { const [id, place] = arg.split('|'); const r = G.sellCargo(id); if (r) toast(`Sold from the trailer for ₹${rs(r.net)} (no transport charge).`, 1); setDialogBody(sellHtml(place)); refreshStoreVisuals(); return; }
-    case 'sells': { const [id, place] = arg.split('|'); const q = G.inv(id); const res = G.sell(id, q, true); if (res) { const tr = q * G.ECON.transportPerKg; G.ledger(-tr, ITEMS[id].ent || 'General', 'Auto-rickshaw transport'); toast(`Sold ${q.toFixed(0)} ${ITEMS[id].unit} for ₹${rs(res.net - tr)} after ₹${rs(tr)} auto transport.`, 1); } setDialogBody(sellHtml(place)); refreshStoreVisuals(); return; }
-    case 'sellgate': { const q = G.inv(arg); const r = G.sell(arg, q, false); if (r) toast(`Trader paid ₹${rs(r.net)} at the farm gate.`, 1); renderPanel(); refreshStoreVisuals(); return; }
+    case 'sellc': { const [id, place] = arg.split('|'); const r = G.sellCargo(id); if (r) sellEv(id); if (r) toast(`Sold from the trailer for ₹${rs(r.net)} (no transport charge).`, 1); setDialogBody(sellHtml(place)); refreshStoreVisuals(); return; }
+    case 'sells': { const [id, place] = arg.split('|'); const q = G.inv(id); const res = G.sell(id, q, true); if (res) { sellEv(id); const tr = q * G.ECON.transportPerKg; G.ledger(-tr, ITEMS[id].ent || 'General', 'Auto-rickshaw transport'); toast(`Sold ${q.toFixed(0)} ${ITEMS[id].unit} for ₹${rs(res.net - tr)} after ₹${rs(tr)} auto transport.`, 1); } setDialogBody(sellHtml(place)); refreshStoreVisuals(); return; }
+    case 'sellgate': { const q = G.inv(arg); const r = G.sell(arg, q, false); if (r) sellEv(arg); if (r) toast(`Trader paid ₹${rs(r.net)} at the farm gate.`, 1); renderPanel(); refreshStoreVisuals(); return; }
     case 'shop': openDialog({ kirana: 'Kirana Store', fuel: 'Petrol Bunk', fert: 'Fertilizer, Seeds & Tools' }[arg], shopHtml(arg)); return;
-    case 'buy': { const [id, n, shopId] = arg.split('|'); toast(G.buy(id, +n), 0); setDialogBody(shopHtml(shopId)); return; }
+    case 'buy': { const [id, n, shopId] = arg.split('|'); const bm = G.buy(id, +n); toast(bm, 0); if (shopId === 'fert' && bm.startsWith('Bought')) ST.ev('buy_input'); setDialogBody(shopHtml(shopId)); return; }
     case 'buytool': { const tt = TOOLS[arg]; if (P.tools[arg]) return; if (!G.spend(tt.price, 'General', `Bought ${tt.name}`)) return toast('!Not enough cash.', 2); P.tools[arg] = 1; toast(`Bought a ${tt.name}. It is on your tool bar.`, 1); setDialogBody(shopHtml('fert')); renderToolbar(); return; }
     case 'dealer': openDialog('Tractor Showroom & Custom Hiring Centre', dealerHtml()); return;
-    case 'buymach': { const m = MACHINES[arg]; if (P.machines[arg]) return; if (!G.spend(m.price, 'General', `Bought ${m.name}`)) return toast(`!Need ₹${rs(m.price)}. Take a loan at the bank.`, 2); P.machines[arg] = true; placeTractor(); toast(`${m.name} delivered to your implement rack at the garage.`, 1); setDialogBody(dealerHtml()); return; }
-    case 'rentmach': { const m = MACHINES[arg]; if (G.machineReady(arg)) return; if (!G.spend(m.rent, 'General', `Rented ${m.name} for the day`)) return toast('!Not enough cash.', 2); P.rentals[arg] = G.day(); placeTractor(); toast(`${m.name} rented until midnight – it is waiting at your implement rack.`, 1); setDialogBody(dealerHtml()); return; }
+    case 'buymach': { const m = MACHINES[arg]; if (P.machines[arg]) return; if (!G.spend(m.price, 'General', `Bought ${m.name}`)) return toast(`!Need ₹${rs(m.price)}. Take a loan at the bank.`, 2); P.machines[arg] = true; ST.ev('rent_mach'); placeTractor(); toast(`${m.name} delivered to your implement rack at the garage.`, 1); setDialogBody(dealerHtml()); return; }
+    case 'rentmach': { const m = MACHINES[arg]; if (G.machineReady(arg)) return; if (!G.spend(m.rent, 'General', `Rented ${m.name} for the day`)) return toast('!Not enough cash.', 2); P.rentals[arg] = G.day(); ST.ev('rent_mach'); placeTractor(); toast(`${m.name} rented until midnight – it is waiting at your implement rack.`, 1); setDialogBody(dealerHtml()); return; }
     case 'loan': G.takeLoan(+arg); renderPanel(); return;
     case 'repay': G.repayLoan(+arg); renderPanel(); return;
     case 'hire': { const job = $('#hjob').value, n = +$('#hn').value, d = +$('#hd').value; G.hire(job, n, d); renderPanel(); return; }
-    case 'takejob': { const j = P.jobs.find(x => x.id === arg); if (j) { j.taken = true; toast(`Accepted: ${j.title}. Due ${G.fmtDate(j.due)}.`, 1); } if (dialog) setDialogBody(jobsHtml()); if (panel) renderPanel(); return; }
-    case 'advice': openDialog('Agriculture Extension Officer (AEO)', adviceHtml()); return;
-    case 'chai': if (!G.spend(15, 'Household', 'Chai')) return; G.advanceMinutes(15); P.player.energy = Math.min(100, P.player.energy + 8); toast(chaiGossip(), 0); renderHud(); return;
+    case 'takejob': { const j = P.jobs.find(x => x.id === arg); if (j) { j.taken = true; ST.ev('take_job'); toast(`Accepted: ${j.title}. Due ${G.fmtDate(j.due)}.`, 1); } if (dialog) setDialogBody(jobsHtml()); if (panel) renderPanel(); return; }
+    case 'advice': ST.ev('advice'); openDialog('Agriculture Extension Officer (AEO)', adviceHtml()); return;
+    case 'chai': if (!G.spend(15, 'Household', 'Chai')) return; G.advanceMinutes(15); P.player.energy = Math.min(100, P.player.energy + 8); ST.ev('chai'); toast(chaiGossip(), 0); renderHud(); return;
     // ---------------- dialogs & customisation
     case 'dlg': openFillDialog(arg); return;
     case 'fill': doFill(arg); return;
@@ -633,7 +646,7 @@ function runAction(act) {
     case 'tctl': settings.tctl = settings.tctl === 'wheel' ? 'joy' : 'wheel'; saveSettings(); renderDrivePad(); renderPanel(); toast(settings.tctl === 'wheel' ? 'Tractor: steering wheel and pedals.' : 'Tractor: joystick.', 0); return;
     case 'cruise': drv.cruise = !drv.cruise; drv.cruiseV = Math.abs(tSpeed) > 0.5 ? tSpeed : (st().tractor.lowered && st().tractor.hitch ? MACHINES[st().tractor.hitch].speed : 4); renderDrivePad(); return;
     case 'tv': W.tvOn = true; G.advanceMinutes(30); P.player.energy = Math.min(100, P.player.energy + 3); openDialog('T-News Telangana · Rythu programme', tvHtml()); return;
-    case 'pooja': if (P.poojaDay === G.day()) return toast('The deepam is already burning today.', 0); startWork('Lighting the deepam and praying', 2.5, 'hands', 10, 0, () => { P.poojaDay = G.day(); P.player.energy = Math.min(100, P.player.energy + 6); sfx.pick(); return 'You lit the deepam. A calm start – energy +6.'; }); return;
+    case 'pooja': if (P.poojaDay === G.day()) return toast('The deepam is already burning today.', 0); startWork('Lighting the deepam and praying', 2.5, 'hands', 10, 0, () => { P.poojaDay = G.day(); ST.ev('pooja'); P.player.energy = Math.min(100, P.player.energy + 6); sfx.pick(); return 'You lit the deepam. A calm start – energy +6.'; }); return;
     case 'swing': W.swing.userData.push = true; startWork('Resting on the uyyala', 3, 'idle', 30, 0, () => { P.player.energy = Math.min(100, P.player.energy + 12); return 'Rested on the swing for half an hour. Energy +12.'; }); return;
     case 'fridge': if (G.inv('milk') >= 0.5) { G.invTake('milk', 0.5); P.player.food = Math.min(100, P.player.food + 12); P.player.energy = Math.min(100, P.player.energy + 5); toast('Cold majjiga (buttermilk) with curry leaves and ginger. Food +12.', 1); } else { P.player.energy = Math.min(100, P.player.energy + 2); toast('Only cold water – milk the buffalo for buttermilk.', 0); } G.advanceMinutes(5); renderHud(); return;
     case 'sens': settings.sens = clamp(+(settings.sens + +arg).toFixed(1), 0.4, 2.5); saveSettings(); renderPanel(); return;
@@ -643,6 +656,10 @@ function runAction(act) {
     case 'uisize': settings.ui = clamp(+(settings.ui + +arg).toFixed(2), 0.7, 1.5); saveSettings(); document.documentElement.style.setProperty('--ui', settings.ui); renderPanel(); return;
     case 'help': openDialog('How to play', helpHtml()); return;
   }
+}
+function sellEv(id) {
+  ST.ev('sell_any');
+  if (id.startsWith('ffb')) ST.ev('sell_ffb'); else if (id.startsWith('mosambi')) ST.ev('sell_mos'); else if (id !== 'milk') ST.ev('sell_crop');
 }
 function toggleDrive() {
   const T = st().tractor;
@@ -667,6 +684,7 @@ function openFillDialog(kind) {
   else if (kind === 'filldrill') openDialog('Fill seed drill hopper', Object.entries(CROPS).map(([id, cr]) => `<button class="wide ${cr.months.includes(G.month()) ? '' : 'dim'}" data-act="fill:drill|${id}">${cr.name}<small>In store ${G.inv(cr.seed).toFixed(1)} ${ITEMS[cr.seed].unit} · ${cr.seedPerAcre}/acre</small></button>`).join(''));
   else if (kind === 'fillboom') openDialog('Fill boom sprayer (400 L)', ['insecticide', 'fungicide'].map(id => `<button class="wide" data-act="fill:boom|${id}">${ITEMS[id].name}<small>Uses 2 ${ITEMS[id].unit} per 400 L tank · in store ${G.inv(id).toFixed(2)}</small></button>`).join(''));
   else if (kind === 'wardrobe') openDialog('Wardrobe', wardrobeHtml());
+  else if (kind === 'ramulu') openDialog('Give Ramulu a job', ramuluJobHtml());
   else if (kind === 'paint') openDialog('Workshop – tractor paint', paintHtml());
   else if (kind === 'jobs') openDialog('Rythu Vedika – job board', jobsHtml());
 }
@@ -709,6 +727,7 @@ function spawnPeople() {
     const v = makePerson({ shirt: shirts[i % 8], lower: sari ? shirts[(i + 3) % 8] : (i % 2 ? 0x2e6fb0 : 0xfaf6ea), sari, towel: !sari && i % 4 === 1 ? 0xffffff : 0, skin: [0x9c6b45, 0x8a5a3a, 0xb07d56][i % 3] });
     const s = spots[i % spots.length]; v.position.set(s[0], 0, s[1]); Object.assign(v.userData, { goal: null, wait: Math.random() * 4, spots }); W.scene.add(v); people.villagers.push(v);
   }
+  const ram = makePerson({ shirt: 0xe8e4d8, lower: 0xfaf6ea, towel: 0xc62828, skin: 0x7a4e30, age: 'old', build: 0.92 }); setLook(ram, { towelIdx: 2, lowerIdx: 0 }); ram.position.set(-20, 0, -15); W.scene.add(ram); people.ramulu = ram;
   for (let i = 0; i < 6; i++) { const w = makePerson({ shirt: shirts[(i + 2) % 8], lower: i % 2 ? 0x2e6fb0 : 0xfaf6ea, sari: i % 3 === 2, towel: i % 3 === 2 ? 0 : 0xffffff }); w.visible = false; W.scene.add(w); people.workers.push(w); }
 }
 function walkTo(p, gx, gz, dt, speed, t) {
@@ -724,10 +743,32 @@ function updatePeople(dt, t) {
   const f = people.family;
   if (f) {
     const cooking = (h >= 6 && h < 9) || (h >= 18 && h < 21);
-    const g = cooking ? [8.5, 5] : h >= 21 || h < 6 ? [-7.5, 4] : h < 13 ? [-3, -15] : [-8, -11];
-    const arrived = walkTo(f, g[0], g[1], dt, 1.1, t); f.position.y = inHouse(f.position) ? 0.3 : 0;
-    const sweeping = !cooking && h >= 9 && h < 13;
-    if (arrived) { setTool(f, sweeping ? 'hoe' : null); animate(f, cooking ? 'hands' : sweeping ? 'hoe' : 'idle', t); } else if (f.userData.toolId) setTool(f, null);
+    const task = st().sujTask && st().sujTask.day === G.day() ? st().sujTask : null;
+    let g = cooking ? [8.5, 5] : h >= 21 || h < 6 ? [-7.5, 4] : h < 13 ? [-3, -15] : [-8, -11];
+    if (task) {
+      g = [-24, -15.4];
+      if (walkTo(f, g[0], g[1], dt, 1.4, t)) { f.rotation.y = Math.PI; animate(f, 'hands', t); task.t = (task.t || 0) + dt;
+        if (task.t > 6) { const P = st(); P.sujTask = null; if (P.milked !== G.day()) { P.milked = G.day(); const L = 5 + (P.fedDay >= G.day() - 1 ? 3 : 0); G.invAdd('milk', L); ST.ev('milk'); toast(`Sujatha milked the buffalo: ${L} L in the store.`, 1); } } }
+      f.position.y = 0;
+    } else {
+      const arrived = walkTo(f, g[0], g[1], dt, 1.1, t); f.position.y = inHouse(f.position) ? 0.3 : 0;
+      const sweeping = !cooking && h >= 9 && h < 13;
+      if (arrived) { setTool(f, sweeping ? 'hoe' : null); animate(f, cooking ? 'hands' : sweeping ? 'hoe' : 'idle', t); } else if (f.userData.toolId) setTool(f, null);
+    }
+  }
+  // Ramulu: feeds the cattle at dawn, works the job you gave him 8–5, sits by the shed otherwise
+  const R = people.ramulu;
+  if (R) {
+    const job = h >= 8 && h < 17 ? (st().contracts.find(c => c.ramulu) || {}).job : null, u = R.userData;
+    if (job) {
+      const trees = job.includes('palm') || job === 'ffb' ? st().palms : st().mos;
+      if (!u.tree || u.jobId !== job) { u.jobId = job; u.tree = trees[Math.floor(Math.random() * trees.length)]; u.work = 0; setTool(R, WORK_ANIM(job) === 'pick' ? null : WORK_ANIM(job)); }
+      if (walkTo(R, u.tree.x + 1.2, u.tree.z + 1.2, dt, 1.8, t)) { u.work += dt; R.rotation.y = Math.atan2(u.tree.x - R.position.x, u.tree.z - R.position.z); animate(R, WORK_ANIM(job), t); if (u.work > 9) { const nb = trees.filter(q => Math.abs(q.x - u.tree.x) < 14 && Math.abs(q.z - u.tree.z) < 14); u.tree = nb[Math.floor(Math.random() * nb.length)]; u.work = 0; } }
+    } else {
+      if (u.jobId) { u.jobId = null; u.tree = null; setTool(R, null); }
+      const g = h >= 5 && h < 8 ? [-25.5, -15.2] : [-19.5, -14.5];
+      if (walkTo(R, g[0], g[1], dt, 1.6, t)) { R.rotation.y = h >= 5 && h < 8 ? Math.PI : 2.6; animate(R, h >= 5 && h < 8 ? 'hands' : 'idle', t); }
+    }
   }
   // villagers wander between shops when you are near the village
   if (Math.hypot(me.x - 400, me.z + 64) < 260) for (const v of people.villagers) {
@@ -737,7 +778,7 @@ function updatePeople(dt, t) {
   }
   // hired workers in the orchards during working hours
   const crew = [];
-  if (h >= 8 && h < 17) for (const c of st().contracts) for (let i = 0; i < c.workers && crew.length < 6; i++) crew.push(c.job);
+  if (h >= 8 && h < 17) for (const c of st().contracts) if (!c.ramulu) for (let i = 0; i < c.workers && crew.length < 6; i++) crew.push(c.job);
   people.workers.forEach((w, i) => {
     const job = crew[i]; w.visible = !!job; const u = w.userData;
     if (!job) { u.tree = null; u.placed = false; return; }
@@ -787,15 +828,16 @@ function toast(text, lvl = 0) {
   setTimeout(() => el.classList.add('fade'), 4200); setTimeout(() => el.remove(), 5000);
 }
 function renderUI() { renderHud(); renderActions(); renderToolbar(); renderDrivePad(); }
+const WX = c => (/thunder|storm/i.test(c) ? '⛈️' : /heavy rain/i.test(c) ? '🌧️' : /rain|shower|drizzle/i.test(c) ? '🌦️' : /cloud|overcast/i.test(c) ? '⛅' : /haze|mist|fog/i.test(c) ? '🌫️' : G.hourF() > 18.5 || G.hourF() < 5.5 ? '🌙' : '☀️');
 function renderHud() {
   if (mode !== 'play') return; const P = st(), w = P.weather;
-  let left = `<div class="clock">${G.fmtTime(P.min)}</div><div class="date">${G.fmtDate(G.day())} · ${G.seasonOf(G.month())}</div>
-   <div class="wx">${w.cond} · ${G.tempNow().toFixed(0)}°C ${!P.power ? '· <b class="warn">Power cut</b>' : ''}</div>`;
-  if (driving) { const T = P.tractor; left += `<div class="wx">🚜 ${Math.abs(tSpeed * 3.6).toFixed(0)} km/h · Diesel ${T.fuel.toFixed(1)} L${T.hitch ? ` · ${MACHINES[T.hitch].name.split(' ')[0]} ${T.hitch === 'trailer' ? '' : T.lowered ? '<b class="ok">WORKING</b>' : 'raised'}` : ''}${T.hitch === 'trailer' ? ` · load ${G.cargoKg().toFixed(0)} kg` : ''}${T.hitch === 'seeddrill' ? ` · seed ${T.hopper.kg.toFixed(0)}` : ''}${T.hitch === 'sprayer' ? ` · tank ${T.boom.L.toFixed(0)} L` : ''}</div>`; }
-  $('#hud-left').innerHTML = left;
-  $('#hud-mid').innerHTML = `<div class="cash">₹${rs(P.cash)}</div><div class="stats">Energy ${bar(P.player.energy, 100, P.player.energy < 25 ? 'low' : '')} Food ${bar(P.player.food, 100, P.player.food < 25 ? 'low' : '')}</div>`;
-  $('#hud-right').innerHTML = `<div class="speed">${[1, 5, 20].map(s => `<button class="${settings.speed === s ? 'on' : ''}" data-act="speed:${s}">${s}×</button>`).join('')}</div>
-   <button data-act="audio:cycle" title="Music / sound">${settings.music ? '🔊' : settings.sfx ? '🔉' : '🔇'}</button><button data-act="cam" title="Camera">${camMode === 1 ? '👁' : '🎥'}</button><button data-act="map" class="${camMode === 2 ? 'on' : ''}">MAP</button><button class="farm" data-act="farm">FARM</button>`;
+  let left = `<div class="clockrow"><span class="clock">${G.fmtTime(P.min)}</span><span class="wxi">${WX(w.cond)}</span><span class="temp">${G.tempNow().toFixed(0)}°</span></div>
+   <div class="date">${G.fmtDate(G.day())} · ${G.seasonOf(G.month())}${!P.power ? ' · <b class="warn">⚡ Power cut</b>' : ''}</div>`;
+  if (driving) { const T = P.tractor; left += `<div class="dash"><b>${Math.abs(tSpeed * 3.6).toFixed(0)}</b> km/h <span class="fuel">⛽ ${bar(T.fuel, 60, T.fuel < 8 ? 'low' : 'gold')}</span>${T.hitch ? `<span class="chip ${T.lowered ? 'ok' : ''}">${MACHINES[T.hitch].name.split(' ')[0]}${T.hitch === 'trailer' ? ` · ${G.cargoKg().toFixed(0)} kg` : T.lowered ? ' · WORKING' : ' · raised'}</span>` : ''}${T.hitch === 'seeddrill' ? `<span class="chip">🌱 ${T.hopper.kg.toFixed(0)}</span>` : ''}${T.hitch === 'sprayer' ? `<span class="chip">💧 ${T.boom.L.toFixed(0)} L</span>` : ''}</div>`; }
+  $('#hud-left').innerHTML = left + questHtml();
+  $('#hud-mid').innerHTML = `<div class="cash"><span>₹</span>${rs(P.cash)}</div><div class="stats"><span title="Energy">⚡${bar(P.player.energy, 100, P.player.energy < 25 ? 'low' : 'gold')}</span><span title="Food">🍛${bar(P.player.food, 100, P.player.food < 25 ? 'low' : '')}</span></div>`;
+  $('#hud-right').innerHTML = `<div class="seg">${[1, 5, 20].map(s => `<button class="${settings.speed === s ? 'on' : ''}" data-act="speed:${s}">${s}×</button>`).join('')}</div>
+   <button class="ic" data-act="audio:cycle" title="Music / sound">${settings.music ? '🔊' : settings.sfx ? '🔉' : '🔇'}</button><button class="ic" data-act="cam" title="Camera">${camMode === 1 ? '👁' : '🎥'}</button><button class="ic ${camMode === 2 ? 'on' : ''}" data-act="map" title="Map">🗺️</button><button class="farm" data-act="farm">📱 FARM</button>`;
 }
 function renderActions() {
   if (mode !== 'play') return;
@@ -815,6 +857,7 @@ function cardFor(t) {
     return `<div class="card"><b>${p.name}</b> · patch ${String.fromCharCode(65 + (k % 8))}${Math.floor(k / 8) + 1}<br>This patch: <b>${s}</b><br>Ploughed ${pct(G.tilledFrac(p))} · sown ${pct(G.sownFrac(p))} · weeds ${p.weeds.toFixed(0)}%${job ? `<br><b class="ok">Job: ${esc(job.title)} – ₹${rs(job.reward)}${job.taken ? '' : ' (accept at Rythu Vedika)'}</b>` : ''}</div>`;
   }
   if (t.kind === 'tractor') { const T = st().tractor; return `<div class="card"><b>Tractor</b> · Diesel ${T.fuel.toFixed(1)} L · ${T.hitch ? MACHINES[T.hitch].name : 'no implement'}</div>`; }
+  if (t.kind === 'ramulu') { const c = st().contracts.find(x => x.ramulu); return `<div class="card"><b>Ramulu</b> · farmhand<br><small>${c ? `Today: ${G.JOBS[c.job].name}` : 'Waiting for work near the shed'}</small></div>`; }
   if (t.kind === 'family') { const h = G.hourF(); return `<div class="card"><b>Sujatha</b> (your wife)<br><small>${(h >= 6 && h < 9) || (h >= 18 && h < 21) ? 'Cooking in the kitchen' : 'Working around the house'}</small></div>`; }
   if (t.kind === 'anchor') {
     const id = t.id, te = t.obj.te ? `<br><span class="te">${t.obj.te}</span>` : '';
@@ -909,16 +952,56 @@ function tvHtml() {
 }
 function helpHtml() { return `<ul><li><b>Tools:</b> choose a tool on the bottom bar; actions that use it turn green. Fill bags at the store, the can at taps, cisterns or the canal.</li><li><b>Trees:</b> pick mosambi by hand, cut palm bunches with the pole, weed basins with the hoe, pour water, apply fertilizer, spray.</li><li><b>Irrigation:</b> start the motor at the pump house; open or close valves by hand at the wheels in the field (green = open); set daily timers on the starter panel.</li><li><b>Fields:</b> 64 patches each. Dig (hoe) or plough (cultivator/rotavator), sow (seed bag/drill), open the canal gate, top-dress, cut with the sickle or harvester.</li><li><b>Selling:</b> load the trailer at the store, drive to the village. FFB and milk spoil fast.</li><li><b>Jobs:</b> the Rythu Vedika board pays for ploughing or harvesting neighbours' fields.</li><li><b>You:</b> eat (stove, or ask Sujatha), sleep, have chai. Tired farmers move slowly.</li><li>1×/5×/20× speed up time. Keyboard: WASD, E act, F drive, R lower, M map, 1–9 tools.</li></ul>`; }
 
+/** Visual-novel style scene: portrait, name plate, line by line. */
+function storyScene(lines, title, te, outro) {
+  let i = 0;
+  const show = () => {
+    const l = lines[i], c = ST.CAST[l.who] || ST.CAST.narrator, last = i === lines.length - 1;
+    dialog = { title, story: true };
+    $('#dialog').innerHTML = `<div class="scene ${l.who === 'narrator' ? 'narr' : ''}"><div class="sc-head"><span class="chap">${esc(title)}</span>${te ? `<span class="te">${te}</span>` : ''}</div>
+      <div class="sc-body"><div class="portrait" style="--pc:${c.color}"><span>${c.icon}</span></div><div class="sc-text"><b class="who" style="color:${c.color}">${esc(c.name)}</b>${c.role ? `<small>${esc(c.role)}</small>` : ''}<p>${esc(l.text)}</p></div></div>
+      <div class="sc-foot"><span class="dots">${lines.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span><button class="primary" id="scnext">${last ? (outro ? 'Continue ▶' : te ? 'Let\'s begin ▶' : 'OK ✔') : 'Next ▶'}</button></div></div>`;
+    $('#dialog').classList.remove('hidden');
+    $('#scnext').onclick = e => { e.stopPropagation(); sfx.click(); if (last) { closeDialog(); if (storyAfter) { const f = storyAfter; storyAfter = null; f(); } else setTimeout(() => ST.check(), 300); } else { i++; show(); } };
+  };
+  if (outro) sfx.coin();
+  show();
+}
+function questHtml() {
+  const ch = ST.chapter(), s = ST.storyState(), dl = ST.daily();
+  if (settings.questMin) return `<div class="quest min" data-act="questtoggle">📜 ${ch ? `Ch. ${s.ch + 1}: ${esc(ch.title)}` : 'Chores'} ▾</div>`;
+  const g = ch ? ch.goals.map(goal => { const p = ST.goalProgress(goal); return `<li class="${p.done ? 'done' : ''}"><i>${p.done ? '✔' : '○'}</i>${esc(goal.text)}${p.label ? ` <em>${p.label}</em>` : ''}</li>`; }).join('') : '';
+  const d = dl.list.map(t => `<li class="${t.n >= t.need ? 'done' : ''}"><i>${t.n >= t.need ? '✔' : '○'}</i>${esc(t.text)}${t.need > 1 ? ` <em>${t.n}/${t.need}</em>` : ''}</li>`).join('');
+  return `<div class="quest" data-act="questtoggle">${ch ? `<div class="qh">📜 Chapter ${s.ch + 1} · ${esc(ch.title)}</div><ul>${g}</ul>` : '<div class="qh">🏆 Story complete</div>'}<div class="qh sub">☀️ Today's chores${dl.claimed ? ' ✔' : ''}</div><ul>${d}</ul></div>`;
+}
+function storyTabHtml() {
+  const s = ST.storyState();
+  return `<p class="small">The main story: <b>Matti Bidda</b> (Son of the Soil). You can also play freely – chapters complete whenever you do the work.</p>` + ST.CHAPTERS.map((c, i) => {
+    const st2 = s.finished || i < s.ch ? 'done' : i === s.ch ? 'now' : 'locked';
+    return `<div class="card chapter ${st2}"><b>${i + 1}. ${esc(c.title)}</b> <span class="te">${c.te}</span> <span class="badge">${st2 === 'done' ? '✔ Done' : st2 === 'now' ? 'In progress' : '🔒'}</span>
+      ${st2 === 'now' ? `<ul>${c.goals.map(goal => { const p = ST.goalProgress(goal); return `<li>${p.done ? '✔' : '○'} ${esc(goal.text)} ${p.label}</li>`; }).join('')}</ul><button data-act="replay">Replay chapter intro</button>` : ''}</div>`;
+  }).join('') + `<h3>Cast</h3><div class="grid">${Object.entries(ST.CAST).filter(([k]) => !['narrator', 'ravi'].includes(k)).map(([, c]) => `<div><span class="avatar" style="--pc:${c.color}">${c.icon}</span> <b>${esc(c.name)}</b><br><small>${esc(c.role)}</small></div>`).join('')}</div>`;
+}
+function ramuluLine() {
+  const lines = ['Your father planted the first palm saplings with his own hands in 2018. He would talk to them every evening.', 'Never cut a half-ripe bunch, dora. Wait until five or six fruitlets fall on the ground.', 'Close the mosambi valve for three weeks before the bahar. The tree must rest and then it flowers like a festival.', 'Rats love the palm bunches. A clean circle around the trunk keeps them away.', 'When the power comes at dawn, the motor must already be on the timer, or we lose the whole morning.', 'The buffalo gives more milk when she is fed green fodder.'];
+  return lines[Math.floor(Math.random() * lines.length)];
+}
+function ramuluJobHtml() {
+  const c = st().contracts.find(x => x.ramulu);
+  return `<p>Ramulu works one day at a time for ₹${G.ECON.wage}. He starts at 8 AM, and you can watch him working in the orchard until 5 PM.</p>${c ? `<p class="ok">Today he is doing: <b>${G.JOBS[c.job].name}</b>.</p>` : ''}
+   ${Object.entries(G.JOBS).map(([id, j]) => `<button class="wide" data-act="ramulujob:${id}" ${c ? 'disabled' : ''}>${j.name}<small>About ${j.perWorker} ${id === 'ffb' ? 'bunches' : 'trees'} a day</small></button>`).join('')}`;
+}
 function openDialog(title, html) { dialog = { title }; $('#dialog').innerHTML = `<div class="dlg"><div class="dh"><b>${esc(title)}</b><button data-act="closedlg">✕</button></div><div class="db">${html}</div></div>`; $('#dialog').classList.remove('hidden'); }
 function setDialogBody(html) { const b = $('#dialog .db'); if (b) b.innerHTML = html; renderHud(); }
 function closeDialog() { dialog = null; $('#dialog').classList.add('hidden'); renderUI(); }
 function openPanel(id) { panel = id; renderPanel(); $('#panel').classList.remove('hidden'); }
 function closePanel() { panel = null; $('#panel').classList.add('hidden'); renderUI(); }
 
-const TABS = [['overview', 'Overview'], ['trees', 'Trees'], ['fields', 'Fields'], ['water', 'Water'], ['store', 'Store'], ['market', 'Market'], ['labour', 'Labour'], ['jobs', 'Jobs'], ['finance', 'Finance'], ['diary', 'Diary'], ['custom', 'Customize'], ['system', 'Settings']];
+const TABS = [['story', '📜 Story'], ['overview', 'Overview'], ['trees', 'Trees'], ['fields', 'Fields'], ['water', 'Water'], ['store', 'Store'], ['market', 'Market'], ['labour', 'Labour'], ['jobs', 'Jobs'], ['finance', 'Finance'], ['diary', 'Diary'], ['custom', 'Customize'], ['system', 'Settings']];
 function renderPanel() {
   if (!panel) return; const P = st(); let body = '';
-  if (panel === 'overview') {
+  if (panel === 'story') body = storyTabHtml();
+  else if (panel === 'overview') {
     const fc = G.forecast(5), ripeP = P.palms.reduce((a, p) => a + p.ripe.length, 0), harvM = P.mos.filter(G.mosCanHarvest).length;
     const dryM = P.mos.filter(t => t.moisture < 0.3).length, dryP = P.palms.filter(p => p.moisture < 0.3).length;
     body = `<h3>${esc(P.name)} · ${G.fmtDate(G.day())}</h3>
