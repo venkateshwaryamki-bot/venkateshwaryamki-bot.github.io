@@ -11,7 +11,7 @@ a chat message, meeting notes, formal prose or an AI prompt (with Claude).
 | Platform | What you get | Speech recognition |
 |---|---|---|
 | **Android** (`Dictum.apk`) | App + **voice keyboard** that types into any app (Gmail, WhatsApp, Slack, Teams…) | Phone's built-in speech service (Google), offline languages supported |
-| **Windows / Mac / Linux** (`desktop/`) | Hold **Right Ctrl** (Mac: **Right Option**) anywhere, talk, release, and the text is typed at your cursor | **Whisper, locally on your computer**, works offline |
+| **Windows / Mac / Linux** (installers, `desktop-app/`) | Tray app: hold **Right Ctrl** (Mac: **Right Option**) anywhere, talk, release, and the text is typed at your cursor | **Whisper, locally on your computer**, works offline |
 | **Any browser** (`index.html`) | Dictation studio, installable as an app (PWA) | Browser's speech engine (Chrome, Edge, Safari) |
 
 ## Features
@@ -31,7 +31,7 @@ a chat message, meeting notes, formal prose or an AI prompt (with Claude).
 Polish is optional. It sends **text only** (never audio) to Anthropic's Claude API with **your own key**:
 
 1. Create a key at https://console.anthropic.com/settings/keys
-2. Web / Android: paste it in **Settings › AI polish**. Desktop: set `ANTHROPIC_API_KEY`, or `ai.api_key` in `~/.dictum/config.json`.
+2. Paste it in **Settings › AI polish** (web, Android and desktop app).
 
 The default model is Claude Opus 5.5 (best quality); Sonnet 5.5 and Haiku 5.5 (fastest, cheapest) can be picked in Settings.
 
@@ -51,28 +51,36 @@ Alternative: the **Dictum voice keyboard** (Settings › *Prefer a keyboard inst
 
 Rebuild with `android/build.sh` (no Gradle; see the comments at the top of the file).
 
-## Desktop
+## Desktop (Windows, Mac, Linux)
 
-- **Windows:** paste into PowerShell
-  `irm https://raw.githubusercontent.com/venkateshwaryamki-bot/venkateshwaryamki-bot.github.io/main/dictum/desktop/install.ps1 | iex`
-  (or download `desktop/` and double-click `start.bat`).
-- **macOS:** double-click `desktop/start.command`. Allow the terminal under System Settings ›
-  Privacy & Security › **Accessibility**, **Input Monitoring** and **Microphone**.
-- **Linux (X11):** `sudo apt install libportaudio2 xclip`, then `desktop/start.sh`.
+Download the installer from [get.html](https://venkateshwaryamki-bot.github.io/dictum/get.html) or the
+[Releases page](https://github.com/venkateshwaryamki-bot/venkateshwaryamki-bot.github.io/releases), open it, and Dictum
+lives in your system tray (Mac: menu bar) and starts at login. No Python or terminal needed; the speech model is built in.
 
-| Do this | Result |
+| Do this, in any app | Result |
 |---|---|
-| Hold Right Ctrl, talk, release | Cleaned text typed where your cursor is |
-| Hold Right Ctrl **+ Shift** | Also polished by Claude in your chosen style |
-| Ctrl+Alt+Space | Hands-free on/off |
+| Hold **Right Ctrl** (Mac: **Right Option**), talk, let go | Cleaned text typed where your cursor is |
+| **Double-tap** the key | Hands-free: keep talking, tap once more to insert (also **Ctrl+Alt+Space**) |
+| Hold the key **+ Shift** | Also polished by Claude in your chosen style |
+| **Esc** while listening | Cancel |
+| Say "scratch that" | Undo the last insertion |
 
-Options: `--model small` (more accurate; `tiny`/`base`/`small`/`medium`/`large-v3`), `--language hi`,
-`--key f9`, `--mode email`, `--always-polish`. Everything is also in `~/.dictum/config.json`.
-The first run downloads the Whisper model (about 150 MB for `base`). History is kept in `~/.dictum/history.jsonl`.
+The Dictum window has a try-it box, your history (searchable, one-click copy), usage stats and Settings:
+dictation key, language, speech model (Fast built-in, or Accurate, downloaded once), spoken punctuation,
+filler removal, dictionary, AI polish (key stored encrypted), open at login.
+
+First launch: Windows SmartScreen › **More info › Run anyway**. Mac › right-click › **Open**, then allow
+**Accessibility** and **Microphone**. Linux needs an X11 session; install `xdotool` for the most reliable typing.
+
+Build it yourself: `cd desktop-app && npm install && npm run fetch-model && npm start` (or `npm run dist` for an installer).
+The workflow `.github/workflows/dictum-desktop.yml` builds all three installers, checks that each one transcribes a spoken
+test sentence, and publishes them as a GitHub Release.
+
+The older script version is still in `desktop/` (`dictum.py`, run with `start.sh` / `start.bat`) for people who prefer Python.
 
 ## How it fits together
 
 - `core.js` holds the cleanup rules and the Claude style prompts. The same rules are ported to
-  `android/src/.../Cleanup.java` and `desktop/dictum.py` and produce identical output.
+  `android/src/.../Cleanup.java` and `desktop/dictum.py` and produce identical output. The desktop app uses `core.js` directly.
 - `ai.js` calls Claude from the browser with the official Anthropic SDK. The Android app does the call natively
   (`Polish.java`) and the keyboard reuses the prompts that `core.js` generates.

@@ -23,6 +23,10 @@
     [/\bsmiley face\b/gi, ':)'],
   ];
 
+  // Whisper (desktop) already punctuates, so a spoken command arrives as e.g. "Comma." or ", new line."
+  const WHISPER_PUNCT_CMD = /[,.]?\s*\b(question mark|exclamation (?:mark|point)|full stop|comma|semicolon|colon)\b[,.]?/gi;
+  const WHISPER_LAYOUT_CMD = /\b(new paragraph|next paragraph|new line|next line|bullet point|open (?:bracket|quotes?)|close (?:bracket|quotes?))\b[,.]?/gi;
+
   const FILLERS = /(?:,\s*)?\b(?:um+|uh+|uhm+|erm+|er|ah+|hmm+|mhm|mm+)\b,?(?=\s|$|[.!?])/gi;
 
   // "from => to" lines (one per line) -> [[RegExp, to], ...]
@@ -56,11 +60,14 @@
       .trim();
   }
 
-  /** Clean one dictated segment. opts: {commands, fillers, dictionary} */
+  /** Clean one dictated segment. opts: {commands, fillers, dictionary, whisper} */
   function clean(raw, opts) {
     opts = opts || {};
     let t = ' ' + String(raw || '') + ' ';
     (opts.dict || parseDictionary(opts.dictionary)).forEach(([re, to]) => { t = t.replace(re, to); });
+    if (opts.commands !== false && opts.whisper) {
+      t = t.replace(WHISPER_PUNCT_CMD, (m, w) => ' ' + w.toLowerCase() + ' ').replace(WHISPER_LAYOUT_CMD, (m, w) => ' ' + w.toLowerCase() + ' ');
+    }
     if (opts.commands !== false) COMMANDS.forEach(([re, to]) => { t = t.replace(re, to); });
     if (opts.fillers !== false) t = t.replace(FILLERS, ' ');
     return tidy(t);

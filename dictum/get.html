@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Get Dictum</title>
-<meta name="description" content="Dictum for Android (voice keyboard for every app), Windows, Mac, Linux and the web. Talk instead of typing.">
+<meta name="description" content="Dictum for Android, Windows, Mac, Linux and the web. Hold a key or tap the mic in any app, talk, and your words are typed for you.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="app.css">
 <style>
@@ -22,6 +22,11 @@
   .card p, .card li { color: var(--muted); font-size: 15px; }
   .card ol { padding-left: 20px; margin: 10px 0 0; }
   .card li { margin: 6px 0; }
+  .dls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .dls .btn { margin-top: 0; }
+  .btn.mine { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+  details { margin-top: 12px; color: var(--muted); font-size: 14px; }
+  details summary { cursor: pointer; color: var(--fg-2); font-weight: 600; }
   .btn { display: inline-block; margin-top: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); padding: 10px 16px; border-radius: 12px; text-decoration: none; font-weight: 600; font-size: 15px; }
   pre { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; overflow-x: auto; font: 13px ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; }
   h3.sec { margin: 40px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
@@ -39,29 +44,36 @@
   <section class="hero">
     <h1>Talk, don't type.<br><em>Sound like you, only sharper.</em></h1>
     <p>Speak naturally, and Dictum writes clean text: no "ums", proper punctuation, your jargon spelled right. One tap turns rambling speech into a crisp email, a Slack message, meeting notes or an AI prompt.</p>
-    <a class="cta" href="./">Open Dictum in your browser →</a>
+    <a class="cta" id="cta" href="#desktop">Download Dictum</a>
   </section>
 
   <div class="grid">
-    <div class="card">
-      <div class="tag">Android</div>
-      <h2>App + voice keyboard</h2>
-      <p>Dictate into <b>any</b> app: Gmail, WhatsApp, Slack, Teams, LinkedIn, Docs.</p>
+    <div class="card" id="android">
+      <div class="tag">Android phone</div>
+      <h2>A mic in every app</h2>
+      <p>A small Dictum mic floats next to any text box: WhatsApp, Gmail, Chrome, Slack, Teams, LinkedIn.</p>
       <ol>
         <li>Download <b>Dictum.apk</b> on your phone and open it. Allow "Install unknown apps" if asked.</li>
-        <li>Open Dictum › ⚙ Settings › <b>Turn on Dictum keyboard</b>.</li>
-        <li>In any app, switch keyboards (🌐 or the keyboard icon) to Dictum. Tap the mic, talk, tap ✨ Polish.</li>
+        <li>Open Dictum and tap <b>Use it in every app</b>: allow the microphone, then switch on <b>Dictum floating mic</b>.</li>
+        <li>Tap into any text box. Tap the floating mic and talk, or hold it while you talk.</li>
       </ol>
-      <a class="btn" href="Dictum.apk" download>Download Dictum.apk</a>
+      <a class="btn dl" data-os="android" href="Dictum.apk" download>Download Dictum.apk</a>
     </div>
 
-    <div class="card">
+    <div class="card" id="desktop">
       <div class="tag">Windows · Mac · Linux</div>
       <h2>Hold a key, talk</h2>
-      <p>Hold <b>Right Ctrl</b> (Mac: <b>Right Option</b>) in any app, speak, let go: the text is typed where your cursor is. Add <b>Shift</b> to polish it with AI. Speech is recognised on your computer and works offline.</p>
-      <p><b>Windows</b>, paste into PowerShell:</p>
-      <pre>irm https://raw.githubusercontent.com/venkateshwaryamki-bot/venkateshwaryamki-bot.github.io/main/dictum/desktop/install.ps1 | iex</pre>
-      <p><b>Mac / Linux</b>: download the <a href="https://github.com/venkateshwaryamki-bot/venkateshwaryamki-bot.github.io/tree/main/dictum/desktop">desktop folder</a> and run <code>./start.sh</code> (Mac: double-click <code>start.command</code>).</p>
+      <p>Install it, then hold <b>Right Ctrl</b> (Mac: <b>Right Option</b>) in any app, speak and let go: the text is typed where your cursor is. Double-tap the key for hands-free. Add <b>Shift</b> to polish it with AI. Speech is recognised on your computer and works offline.</p>
+      <div class="dls">
+        <a class="btn dl" data-os="win" href="https://github.com/venkateshwaryamki-bot/venkateshwaryamki-bot.github.io/releases/download/dictum-desktop-v1.3.0/Dictum-1.3.0-win-x64.exe">Windows 10 / 11</a>
+        <a class="btn dl" data-os="mac" href="https://github.com/venkateshwaryamki-bot/venkateshwaryamki-bot.github.io/releases/download/dictum-desktop-v1.3.0/Dictum-1.3.0-mac-arm64.dmg">Mac (Apple Silicon)</a>
+        <a class="btn dl" data-os="linux" href="https://github.com/venkateshwaryamki-bot/venkateshwaryamki-bot.github.io/releases/download/dictum-desktop-v1.3.0/Dictum-1.3.0-linux-x86_64.AppImage">Linux (.AppImage)</a>
+        <a class="btn" href="https://github.com/venkateshwaryamki-bot/venkateshwaryamki-bot.github.io/releases/download/dictum-desktop-v1.3.0/Dictum-1.3.0-linux-amd64.deb">Ubuntu / Debian (.deb)</a>
+      </div>
+      <details>
+        <summary>First launch: one extra click</summary>
+        <p>These installers aren't signed with a paid certificate yet. <b>Windows</b>: if SmartScreen appears, click <b>More info › Run anyway</b>. <b>Mac</b>: open the .dmg, drag Dictum to Applications, then right-click it › <b>Open</b>, and allow <b>Accessibility</b> and <b>Microphone</b> when asked. <b>Linux</b>: make the AppImage executable (right-click › Properties › Allow executing) and use an X11 session; install <code>xdotool</code> if text doesn't appear.</p>
+      </details>
     </div>
 
     <div class="card">
@@ -87,6 +99,21 @@
 
   <h3 class="sec">AI polish and privacy</h3>
   <p class="muted">Dictation itself uses your phone's or browser's speech service, or Whisper running locally on your computer. AI polish is optional: it sends the text (never audio) to Anthropic's Claude API using your own API key, which you paste in Settings and which stays on your device. Get a key at <a href="https://console.anthropic.com/settings/keys">console.anthropic.com</a>.</p>
+
+  <script>
+    // Highlight the download for this device.
+    (function () {
+      var ua = navigator.userAgent, os = /Android/i.test(ua) ? 'android' : /Windows/i.test(ua) ? 'win'
+        : /Macintosh|Mac OS X/i.test(ua) && !/iPhone|iPad/i.test(ua) ? 'mac' : /Linux|X11/i.test(ua) ? 'linux' : null;
+      var b = os && document.querySelector('.dl[data-os="' + os + '"]');
+      var cta = document.getElementById('cta');
+      if (!b) { cta.textContent = 'Open Dictum in your browser →'; cta.href = './'; return; }
+      b.classList.add('mine');
+      cta.textContent = 'Download for ' + { android: 'Android', win: 'Windows', mac: 'Mac', linux: 'Linux' }[os];
+      cta.href = b.href;
+      if (os === 'android') cta.setAttribute('download', '');
+    })();
+  </script>
 
   <footer>Dictum · <a href="https://github.com/venkateshwaryamki-bot/venkateshwaryamki-bot.github.io/tree/main/dictum">Source</a></footer>
 </div>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
+<title>Dictum</title>
+<style>
+  @font-face { font-family: "Jakarta"; src: url(shared/fonts/jakarta-600.woff2) format("woff2"); font-weight: 600; }
+  @font-face { font-family: "Jakarta"; src: url(shared/fonts/jakarta-700.woff2) format("woff2"); font-weight: 700; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; cursor: default; }
+  body { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; box-sizing: border-box;
+    font: 600 13px/1 "Jakarta", system-ui, -apple-system, "Segoe UI", sans-serif; color: #eef1f6; -webkit-font-smoothing: antialiased; }
+  .pill { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 8px 0 14px; border-radius: 999px;
+    background: rgb(14 16 21 / .94); border: 1px solid rgb(255 255 255 / .1);
+    box-shadow: 0 10px 30px -8px rgb(0 0 0 / .55), inset 0 1px 0 rgb(255 255 255 / .06);
+    opacity: 0; transform: translateY(10px) scale(.96); transition: opacity .18s ease, transform .22s cubic-bezier(.2,.9,.3,1.2); }
+  .pill.on { opacity: 1; transform: none; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #ff4d6d; box-shadow: 0 0 0 0 rgb(255 77 109 / .6); animation: pulse 1.4s ease-out infinite; flex: none; }
+  .pill.polish .dot { background: linear-gradient(135deg, #7af3d0, #5cc4ff); animation-name: pulse2; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgb(255 77 109 / .55); } 100% { box-shadow: 0 0 0 9px rgb(255 77 109 / 0); } }
+  @keyframes pulse2 { 0% { box-shadow: 0 0 0 0 rgb(111 240 203 / .55); } 100% { box-shadow: 0 0 0 9px rgb(111 240 203 / 0); } }
+  canvas { width: 120px; height: 28px; display: block; }
+  .tag { font-size: 11px; font-weight: 700; letter-spacing: .02em; color: #9aa3b5; white-space: nowrap; }
+  .pill.polish .tag { color: #6ff0cb; }
+  .btn { width: 28px; height: 28px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgb(255 255 255 / .08); color: #cfd5e1; padding: 0; cursor: pointer; flex: none; }
+  .btn:hover { background: rgb(255 255 255 / .16); color: #fff; }
+  .btn.ok { background: linear-gradient(135deg, #7af3d0, #5cc4ff); color: #04241b; }
+  .btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .msg { display: none; align-items: center; gap: 9px; padding-right: 8px; white-space: nowrap; }
+  .msg svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgb(255 255 255 / .18); border-top-color: #6ff0cb; animation: spin .8s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .rec { display: flex; align-items: center; gap: 10px; }
+  .pill.msgmode .rec { display: none; }
+  .pill.msgmode .msg { display: flex; }
+  .pill.msgmode { padding: 0 16px; }
+  .pill[data-kind="done"] .msg { color: #6ff0cb; }
+  .pill[data-kind="error"] .msg { color: #ff8a95; }
+  .pill[data-kind="info"] .msg, .pill[data-kind="wait"] .msg { color: #cfd5e1; }
+</style>
+</head>
+<body>
+  <div class="pill" id="pill">
+    <div class="rec">
+      <span class="dot"></span>
+      <canvas id="wave" width="240" height="56"></canvas>
+      <span class="tag" id="tag"></span>
+      <button class="btn" id="cancel" title="Cancel (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <button class="btn ok" id="finish" title="Insert"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>
+    </div>
+    <div class="msg" id="msg"><span id="msgIcon"></span><span id="msgText"></span></div>
+  </div>
+  <script src="pill.js"></script>
+</body>
+</html>
