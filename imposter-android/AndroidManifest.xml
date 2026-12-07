@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.venkateshwaryamkibot.imposter"
-    android:versionCode="6"
-    android:versionName="4.2.0">
+    android:versionCode="7"
+    android:versionName="4.3.0">
 
-    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
+    <!-- Google Play requires new apps and updates to target Android 16 (API 36). -->
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:label="The Imposter"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="true"
+        android:appCategory="game"
+        android:enableOnBackInvokedCallback="true"
         android:theme="@style/ImposterTheme">
         <activity
             android:name=".MainActivity"

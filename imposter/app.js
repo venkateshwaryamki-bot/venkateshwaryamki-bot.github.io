@@ -261,6 +261,7 @@
   var R = null, screen = "home", timerInt = null, spinT = null;
 
   function startRound() {
+    parts = []; // stop any celebration confetti from the last round
     var players = cleanPlayers();
     if (players.length < 3) { toast("Add at least 3 players to start"); go("players"); return; }
     var lower = players.map(function (p) { return p.toLowerCase(); });
