@@ -4,9 +4,11 @@
 
 | File | What it is |
 |---|---|
-| `episode-01-animatic.mp4` | 90 s, 1080×1920 vertical animatic. It has every shot, burned-in subtitles, the original score and sound design, and the KIRAN reveal and title card. Dialogue appears as subtitles only, because no voices are recorded yet. |
+| `episode-01.mp4` | 90 s, 1080×1920 vertical animated episode. It has every shot, voiced dialogue (Kokoro TTS) with lip-sync, burned-in subtitles, the original score and sound design, and the KIRAN reveal and title card. |
+| `audio/dialogue.wav` | The dialogue stem on its own. |
+| `audio/final_mix.wav` | The finished mix: dialogue about 19 dB above the score, with the score ducked under speech. |
 | `episode-01.srt` | Subtitles for every spoken line, timed to the cut. Upload it to YouTube or Instagram, or use it as the dialogue cue sheet when recording voices. |
-| `audio/score_sfx.wav` | The music and effects stem (48 kHz stereo), with no dialogue. It's built to sit under voices: lay the dialogue on top at about 15–20 dB above the score. |
+| `audio/score_sfx.wav` | The music and effects stem (48 kHz stereo), with no dialogue. |
 | `src/` | Source code that rebuilds everything (see the end of this file). |
 
 The animatic fixes the timing. Every shot below has an exact start and length, so AI-generated or live-action clips can replace the animatic shots one for one and the score will still line up.
@@ -23,6 +25,20 @@ Generate these four reference portraits first, then reuse them as image referenc
 - **CHARI** (about 40): thin wiry build, messy uncombed hair, large expressive eyes, light stubble, an ordinary olive checked shirt, nervous posture. He looks foolish but watches everything.
 - **PADMANABHA SIMHA** (about 45): well-groomed, neatly side-parted combed hair, clean-shaven with a trim moustache, crisp off-white formal shirt buttoned up, expensive-looking watch. Calm, polished, a smile that never reaches his eyes.
 - **SHANKAR** (60–65): lean, grey thinning hair, deep wrinkles, grey stubble, deep-set eyes, a simple white shirt and dhoti. He barely moves.
+
+## Voice cast (Kokoro TTS, as used in `episode-01.mp4`)
+
+Kokoro-82M is Apache-2.0 and runs locally through `kokoro-onnx`. Each character is a blend of two Kokoro voice styles, then pitch-shifted and processed (`src/voices.py`):
+
+| Character | Kokoro blend | Speed | Pitch | Processing |
+|---|---|---|---|---|
+| Khan Dada | 55% `am_onyx` + 45% `hm_omega` | 0.90 | −1.5 st | light grit |
+| Chari | 50% `am_eric` + 50% `hm_psi` | 1.12 | +0.8 st | clean, fast |
+| Padmanabha | 60% `hm_psi` + 40% `bm_daniel` | 0.95 | −0.3 st | clean, polished |
+| Shankar | 50% `bm_lewis` + 50% `hm_omega` | 0.84 | −2.2 st | rasp |
+| Unknown voice | 60% `am_echo` + 40% `jm_kumo` | 0.86 | −2.8 st | telephone band (350 Hz–3.2 kHz), saturation, line hiss |
+
+To re-cast, edit `CAST` in `src/voices.py` and rerun the build.
 
 ## Voice design briefs (for ElevenLabs Voice Design or real actors)
 
@@ -85,10 +101,13 @@ The times are from the finished cut. "Push" means a slow push-in, and "hand" mea
 ```bash
 cd src
 python3 timeline.py                 # timing source of truth: timeline.json, timeline.js, ../episode-01.srt
+KOKORO_DIR=/path/to/kokoro python3 voices.py   # ../audio/dialogue.wav, dialogue.json, mouth.js (pip install kokoro-onnx;
+                                    #   model files from github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)
 python3 audio.py                    # ../audio/score_sfx.wav (numpy only)
+python3 mix.py                      # ../audio/final_mix.wav
 node frames.js video | ffmpeg -f image2pipe -framerate 24 -c:v mjpeg -i - \
   -c:v libx264 -crf 20 -pix_fmt yuv420p video.mp4   # needs Playwright and Chromium
-ffmpeg -i video.mp4 -i ../audio/score_sfx.wav -c:v copy -c:a aac -b:a 192k -shortest ../episode-01-animatic.mp4
+ffmpeg -i video.mp4 -i ../audio/final_mix.wav -c:v copy -c:a aac -b:a 192k -shortest ../episode-01.mp4
 ```
 
 To change a line's timing, edit `src/timeline.py` and rerun all three steps. The score, effects, subtitles and picture all follow it.

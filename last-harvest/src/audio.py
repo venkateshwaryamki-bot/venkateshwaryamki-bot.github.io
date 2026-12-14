@@ -16,6 +16,10 @@ L = np.zeros(N); R = np.zeros(N)
 SC = TL["scenes"]; S = {int(k): v for k, v in SC.items()}
 CUES = TL["cues"]
 MUSIC_CUT = next(c["t"] for c in CUES if c["k"] == "music_cut")
+DLG_PATH = os.path.join(HERE, "dialogue.json")
+DLG = json.load(open(DLG_PATH)) if os.path.exists(DLG_PATH) else []
+if DLG:  # with recorded dialogue: cut the music right after Shankar's last word
+    MUSIC_CUT = max(MUSIC_CUT, DLG[-1]["t1"] + 0.05)
 
 
 def cue_times(k):
@@ -215,6 +219,8 @@ for h in range(1, 14): saw += np.sin(2 * np.pi * 73.4 * h * tl * (1 + 0.003 * np
 cello = bandpass(saw, 60, 900) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.11 * tl))
 bed = deep * 0.5 + cello * 0.25
 sub_t = next(c["t"] for c in CUES if c["k"] == "sub_impact")
+for d in DLG:  # land the hit just after "buried", never on top of it
+    if d["text"] == "The man you buried.": sub_t = max(sub_t, d["t1"] + 0.03)
 bed_env = seg_env([(0, 0), (1.5, 0.8), (sub_t - d0, 1.0), (sub_t - d0 + 0.05, 0.08), (d1 - d0, 0.15), (d1 - d0 + 2, 0)], n)
 add(bed * bed_env, d0, 0.22)
 # heartbeat, 62 bpm, faint, stops at the impact

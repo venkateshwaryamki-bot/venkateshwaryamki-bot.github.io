@@ -1,132 +1,132 @@
 1
-00:00:02,550 --> 00:00:04,650
+00:00:02,550 --> 00:00:04,840
 KHAN DADA: Do you idiots know what time it is?
 
 2
-00:00:04,750 --> 00:00:06,250
+00:00:04,750 --> 00:00:06,373
 CHARI: Yes, Dada. Time to sleep.
 
 3
-00:00:06,300 --> 00:00:08,350
+00:00:06,300 --> 00:00:08,688
 CHARI: But apparently, our fate has other plans.
 
 4
-00:00:09,250 --> 00:00:11,450
+00:00:09,250 --> 00:00:11,783
 CHARI: Sorry. Just checking if comedy is still allowed.
 
 5
-00:00:12,650 --> 00:00:15,150
+00:00:12,650 --> 00:00:15,327
 KHAN DADA: Chari, one day your mouth will get you killed.
 
 6
-00:00:15,250 --> 00:00:17,600
+00:00:15,250 --> 00:00:17,880
 CHARI: At least then I'll finally get some peace, Dada.
 
 7
-00:00:18,450 --> 00:00:19,750
+00:00:18,450 --> 00:00:19,787
 PADMANABHA: Can we get to the point?
 
 8
-00:00:19,750 --> 00:00:21,650
+00:00:19,750 --> 00:00:21,771
 PADMANABHA: Some of us have important things to do tomorrow.
 
 9
-00:00:21,750 --> 00:00:24,050
+00:00:21,750 --> 00:00:24,055
 KHAN DADA: Important? What exactly do you do, Padmanabha?
 
 10
-00:00:24,100 --> 00:00:25,850
+00:00:24,100 --> 00:00:26,015
 KHAN DADA: Apart from smiling and cheating people?
 
 11
-00:00:25,950 --> 00:00:28,400
+00:00:25,950 --> 00:00:28,944
 PADMANABHA: At least I don't need to shout to make people listen.
 
 12
-00:00:31,050 --> 00:00:32,250
+00:00:31,050 --> 00:00:32,284
 KHAN DADA: Twelve years.
 
 13
-00:00:32,350 --> 00:00:33,650
+00:00:32,350 --> 00:00:33,727
 CHARI: What about twelve years?
 
 14
-00:00:33,800 --> 00:00:36,300
+00:00:33,800 --> 00:00:36,540
 KHAN DADA: Twelve years since we thought everything was over.
 
 15
-00:00:36,450 --> 00:00:39,100
+00:00:36,450 --> 00:00:39,490
 PADMANABHA: Don't tell me someone has started digging into the past.
 
 16
-00:00:39,400 --> 00:00:40,900
+00:00:39,400 --> 00:00:41,310
 KHAN DADA: Someone already has.
 
 17
-00:00:41,950 --> 00:00:42,650
+00:00:41,950 --> 00:00:42,700
 CHARI: Who?
 
 18
-00:00:45,500 --> 00:00:47,750
+00:00:45,500 --> 00:00:47,940
 SHANKAR: You called us here because you're afraid.
 
 19
-00:00:47,850 --> 00:00:49,350
+00:00:47,850 --> 00:00:49,548
 KHAN DADA: Watch your words, old man.
 
 20
-00:00:49,500 --> 00:00:50,800
+00:00:49,500 --> 00:00:50,940
 SHANKAR: Funny. Twelve years ago,
 
 21
-00:00:50,850 --> 00:00:52,350
+00:00:50,850 --> 00:00:52,881
 SHANKAR: you weren't afraid of anything.
 
 22
-00:00:53,350 --> 00:00:55,150
+00:00:53,350 --> 00:00:55,302
 SHANKAR: Especially when he was alive.
 
 23
-00:00:55,250 --> 00:00:55,850
+00:00:55,250 --> 00:00:56,000
 CHARI: Who?
 
 24
-00:00:56,050 --> 00:00:57,650
+00:00:56,050 --> 00:00:57,801
 SHANKAR: The man you buried.
 
 25
-00:01:03,750 --> 00:01:05,150
+00:01:03,750 --> 00:01:05,291
 CHARI: Who's calling at this hour?
 
 26
-00:01:05,250 --> 00:01:06,250
+00:01:05,250 --> 00:01:06,478
 PADMANABHA: Don't touch it.
 
 27
-00:01:07,850 --> 00:01:08,600
+00:01:07,850 --> 00:01:08,760
 KHAN DADA: Hello?
 
 28
-00:01:08,700 --> 00:01:10,100
+00:01:08,700 --> 00:01:10,250
 [static . . . breathing]
 
 29
-00:01:10,350 --> 00:01:11,550
+00:01:10,350 --> 00:01:11,540
 UNKNOWN VOICE: Missed me?
 
 30
-00:01:11,700 --> 00:01:12,750
+00:01:11,700 --> 00:01:12,940
 KHAN DADA: Who is this?
 
 31
-00:01:12,850 --> 00:01:14,700
+00:01:12,850 --> 00:01:15,482
 UNKNOWN VOICE: You really don't recognise my voice?
 
 32
-00:01:17,250 --> 00:01:18,300
+00:01:17,250 --> 00:01:18,393
 PADMANABHA: Who was it?
 
 33
-00:01:23,800 --> 00:01:26,100
+00:01:23,800 --> 00:01:26,800
 SHANKAR: Looks like the meeting has finally started.
 
