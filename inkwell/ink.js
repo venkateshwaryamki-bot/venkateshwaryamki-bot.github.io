@@ -7,11 +7,11 @@ const PAGE_SIZES = { a4: 1414, letter: 1294, square: 1000, wide: 563 };
 const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 
 const PAPERS = {
-  white: { bg: '#ffffff', line: 'rgba(70,100,150,.22)', dot: 'rgba(40,50,70,.32)', margin: 'rgba(225,85,85,.38)', ink: '#1c1b19' },
-  cream: { bg: '#fbf5e6', line: 'rgba(130,105,60,.24)', dot: 'rgba(110,90,50,.35)', margin: 'rgba(210,90,80,.38)', ink: '#2a241b' },
-  gray:  { bg: '#eef0f3', line: 'rgba(60,80,110,.2)',  dot: 'rgba(40,50,70,.3)',   margin: 'rgba(225,85,85,.35)', ink: '#1c1b19' },
-  dark:  { bg: '#1e2024', line: 'rgba(255,255,255,.11)', dot: 'rgba(255,255,255,.22)', margin: 'rgba(255,120,120,.35)', ink: '#f2f2f0' },
-  green: { bg: '#18261f', line: 'rgba(255,255,255,.10)', dot: 'rgba(255,255,255,.2)', margin: 'rgba(255,200,120,.3)', ink: '#f4f1e8' },
+  white: { bg: '#ffffff', line: 'rgba(70,100,150,.12)', dot: 'rgba(40,50,70,.22)', margin: 'rgba(225,85,85,.22)', ink: '#1c1b19' },
+  cream: { bg: '#fbf5e6', line: 'rgba(130,105,60,.14)', dot: 'rgba(110,90,50,.24)', margin: 'rgba(210,90,80,.22)', ink: '#2a241b' },
+  gray:  { bg: '#eef0f3', line: 'rgba(60,80,110,.12)', dot: 'rgba(40,50,70,.2)',   margin: 'rgba(225,85,85,.22)', ink: '#1c1b19' },
+  dark:  { bg: '#1e2024', line: 'rgba(255,255,255,.07)', dot: 'rgba(255,255,255,.16)', margin: 'rgba(255,120,120,.22)', ink: '#f2f2f0' },
+  green: { bg: '#18261f', line: 'rgba(255,255,255,.07)', dot: 'rgba(255,255,255,.15)', margin: 'rgba(255,200,120,.2)', ink: '#f4f1e8' },
 };
 const TEMPLATES = [
   ['blank', 'Blank'], ['lined', 'Ruled'], ['narrow', 'Narrow'], ['grid', 'Grid'],
@@ -318,7 +318,7 @@ function templatePaths(tpl, h) {
       margin.moveTo(280, 60); margin.lineTo(280, h - 250);
       margin.moveTo(0, h - 250); margin.lineTo(PAGE_W, h - 250);
       margin.moveTo(0, 90); margin.lineTo(PAGE_W, 90);
-    } else { margin.moveTo(110, 0); margin.lineTo(110, h); }
+    } // ruled pages stay clean: no red margin line
   } else if (tpl === 'grid') {
     const g = 31.25;
     for (let x = g; x < PAGE_W; x += g) { lines.moveTo(x, 0); lines.lineTo(x, h); }

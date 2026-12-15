@@ -43,6 +43,11 @@ const ICON = {
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  smile: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/>',
+  tape: '<rect x="2" y="8" width="20" height="8" rx="1.5" transform="rotate(-12 12 12)"/>',
+  laser: '<circle cx="17" cy="7" r="3"/><path d="M14.5 9.5 4 20"/>',
+  hand: '<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/>',
   full: '<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>',
 };
 const LOGO_SVG = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#15233F"/><path d="M24 39.5 15.6 23.4a6 6 0 0 1 1.3-7.2L20 13.4V9h8v4.4l3.1 2.8a6 6 0 0 1 1.3 7.2z" fill="#fff"/><path d="M24 38V24.6" stroke="#15233F" stroke-width="1.6" stroke-linecap="round"/><circle cx="24" cy="22.4" r="2.1" fill="#15233F"/><rect x="19" y="8" width="10" height="3" rx="1" fill="#fff" opacity=".55"/></svg>';
@@ -59,7 +64,7 @@ function toast(msg, ms = 2200) {
 const DEFAULT_SETTINGS = {
   theme: 'system', penOnly: 'auto', sideButton: 'eraser', fingerTaps: true, stab: 0, inkV: 2,
   holdToShape: true, lastBackup: 0, subjects: [], days: [], focusDay: { d: '', m: 0 }, focusTotal: 0,
-  timer: null, sounds: true, celebrations: true, view: 'grid', onboarded: false, immersive: true,
+  timer: null, sounds: true, celebrations: true, view: 'grid', onboarded: false, immersive: true, simple: true,
 };
 const settings = Object.assign({}, DEFAULT_SETTINGS, (() => { try { return JSON.parse(localStorage.getItem('inkwell.settings')) || {}; } catch { return {}; } })());
 if ((settings.inkV || 1) < 2) { settings.stab = 0; settings.inkV = 2; } // v3.1: accurate ink by default
@@ -535,6 +540,8 @@ function settingsDialog() {
       seg([['auto', 'Auto'], ['on', 'Pen only'], ['off', 'Off']], settings.penOnly, v => { settings.penOnly = v; saveSettings(); window.Editor?.refreshFinger?.(); })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Stylus side button'), h('small', {}, 'Hold the S Pen button while writing to…')),
       seg([['eraser', 'Erase'], ['lasso', 'Lasso'], ['none', 'Nothing']], settings.sideButton, v => { settings.sideButton = v; saveSettings(); })),
+    h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Simple writing screen'), h('small', {}, 'A calm page with just the essential tools. Everything else is in ⋯ and ＋. Turn off to show every tool.')),
+      toggle(settings.simple !== false, v => { settings.simple = v; saveSettings(); window.Editor?.applySimple?.(); })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Hold to draw shapes'), h('small', {}, 'Pause at the end of a stroke to snap it to a line, circle, rectangle…')),
       toggle(settings.holdToShape, v => { settings.holdToShape = v; saveSettings(); })),
     h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Finger tap gestures'), h('small', {}, 'Two-finger tap = undo, three-finger tap = redo, one-finger tap on study tape = reveal.')),
@@ -560,10 +567,10 @@ function settingsDialog() {
   all.push(h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Privacy'), h('small', {}, 'No accounts, no ads, no tracking. Your notes never leave this device.')), h('a', { class: 'btn small', href: 'https://venkateshwaryamki-bot.github.io/inkwell/privacy.html', target: '_blank', rel: 'noopener' }, 'Privacy policy')));
   all.push(h('div', { class: 'row' }, h('div', { class: 'lbl' }, h('b', {}, 'Welcome tour'), h('small', {}, 'See the quick introduction again.')), h('button', { class: 'btn small', onclick: () => { closeOverlays(); onboarding(); } }, 'Show tour')));
   const rows = h('div', {},
-    sec('Stylus & writing', all[0], all[1], all[2], all[4]),
-    sec('Gestures', all[3]),
-    sec('Appearance', all[5], all[6], all[7], all[8]),
-    sec('Data & help', ...all.slice(9)));
+    sec('Writing', all[2], all[0], all[1], all[3], all[5]),
+    sec('Gestures', all[4]),
+    sec('Appearance', all[6], all[7], all[8], all[9]),
+    sec('Data & help', ...all.slice(10)));
   modal('Settings', rows, [{ label: 'Done', cls: 'primary' }], 'Tune Inkwell for your stylus and the way you write.');
   navigator.storage?.estimate?.().then(e => {
     const el = $('#st-usage'); if (el) el.textContent = `Using ${(e.usage / 1048576).toFixed(1)} MB on this device. Back up regularly.`;

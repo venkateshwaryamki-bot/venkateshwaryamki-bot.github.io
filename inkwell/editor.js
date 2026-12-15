@@ -183,7 +183,7 @@ window.Editor = (() => {
     if (!nb.pdf && pages[0].bg) { nb.pdf = true; metaDirty = true; }
     const vw = (() => { try { return JSON.parse(localStorage.getItem('inkwell.view.' + nb.id)) || {}; } catch { return {}; } })();
     setReading(!!vw.reading, true); paged = !!vw.paged; applyNight();
-    applyUI(); editorWantsFull = !!ui.full; syncImmersive();
+    applyUI(); applySimple(); editorWantsFull = !!ui.full; syncImmersive();
     closeFind();
     const cp = currentPageIndex();
     if (cp > 0) setTimeout(() => toast(`Resumed on page ${cp + 1} of ${pages.length}`), 300);
@@ -225,11 +225,11 @@ window.Editor = (() => {
         metaDirty = false;
         await DB.put('notebooks', n);
       }
-      if (nb === n) { $('#save-state').textContent = 'Saved'; $('#save-state').classList.remove('busy'); }
+      if (nb === n) { $('#save-state').textContent = 'Saved'; $('#save-state').classList.remove('busy', 'err'); }
       if (list.length) persistStorage();
     } catch (e) {
       list.forEach(p => dirty.add(p));
-      $('#save-state').textContent = 'Not saved!';
+      $('#save-state').textContent = 'Not saved!'; $('#save-state').classList.add('err');
       toast('Saving failed — storage may be full. Export a backup.', 5000);
     }
   }
@@ -384,7 +384,7 @@ window.Editor = (() => {
       th.style.top = (clamp((cam.y - top) / span, 0, 1) * (trackH - thH)) + 'px';
       $('#scrub-label').textContent = `Page ${currentPageIndex() + 1} of ${pages.length}`;
       if (lastCamY !== null && Math.abs(lastCamY - cam.y) > 0.5) {
-        if (ui.full) flashHud();
+        if (ui.full || settings.simple !== false) flashHud();
         sc.classList.add('show'); clearTimeout(scrubHide); scrubHide = setTimeout(() => sc.classList.remove('show'), 900);
       }
     }
@@ -937,6 +937,15 @@ window.Editor = (() => {
     const minBtn = h('button', { class: 'tool dock-min', title: 'Minimise toolbar (M)', html: '<svg class="i" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg>' });
     minBtn.onclick = () => setMin(true);
     dock.append(h('span', { class: 'dsep' }), minBtn);
+    // simple mode: one "+" holds stickers, images, study tape and the laser pointer
+    const ins = h('button', { class: 'tool insert-btn', title: 'Insert: sticker, image, tape, laser', html: '<svg viewBox="0 0 24 24" class="i"><path d="M12 5v14M5 12h14"/></svg>' });
+    ins.onclick = () => menu(ins, [
+      { icon: 'smile', label: 'Sticker', on: () => stickerPicker(ins) },
+      { icon: 'image', label: 'Image', on: () => $('#f-image').click() },
+      { icon: 'tape', label: 'Study tape', on: () => setTool('tape') },
+      { icon: 'laser', label: 'Laser pointer', on: () => setTool('laser') },
+    ]);
+    $('.tool[data-tool="text"]').after(ins);
     $('#ed-full').onclick = () => setFull(!ui.full);
     bindTap($('#mb-undo'), undo); bindTap($('#mb-redo'), redo);
     bindTap($('#mb-expand'), () => setMin(false));
@@ -1475,6 +1484,7 @@ window.Editor = (() => {
     tool = t;
     if (t !== 'lasso' && sel) { sel = null; requestRender(); }
     document.querySelectorAll('.tool[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+    $('.insert-btn')?.classList.toggle('on', t === 'tape' || t === 'laser');
     const on = $(`.tool[data-tool="${t}"]`);
     if (on) on.style.setProperty('--tc', t === 'pen' ? (prefs.pen.st === 'r' ? 'linear-gradient(90deg,#ef4444,#eab308,#22c55e,#6366f1)' : prefs.pen.c) : t === 'hl' ? prefs.hl.c : t === 'text' ? prefs.text.c : t === 'tape' ? prefs.tape.c : t === 'laser' ? '#ff3b5c' : '#fff');
     stage.style.cursor = t === 'text' ? 'text' : t === 'lasso' || t === 'tape' ? 'crosshair' : 'default';
@@ -1516,7 +1526,12 @@ window.Editor = (() => {
     sw.innerHTML = ''; sz.innerHTML = '';
     const colorTool = tool === 'pen' || tool === 'hl' || tool === 'text' || tool === 'tape';
     sw.hidden = !colorTool; sw.previousElementSibling.hidden = !colorTool;
-    if (colorTool) {
+    if (colorTool && settings.simple !== false) {
+      const cur = (tool === 'text' ? prefs.text : prefs[tool]).c;
+      const b = h('button', { class: 'sw on', style: { '--c': cur }, title: 'Colour', html: '<i></i>' });
+      b.onclick = () => colorPicker(b, -1);
+      sw.append(b);
+    } else if (colorTool) {
       const list = tool === 'hl' ? prefs.hlColors : tool === 'tape' ? prefs.tapeColors : prefs.penColors, cur = (tool === 'text' ? prefs.text : prefs[tool]).c;
       list.forEach((c, idx) => {
         const b = h('button', { class: 'sw' + (c === cur ? ' on' : ''), style: { '--c': c }, title: c, html: '<i></i>' });
@@ -1828,21 +1843,37 @@ window.Editor = (() => {
     const blob = await new Promise(r => c.toBlob(r, 'image/png'));
     shareOrDownload(blob, `${safeName(title)} - page ${i + 1}.png`);
   }
+  function applySimple() {
+    const on = settings.simple !== false;
+    $('#editor').classList.toggle('simple', on);
+    if (open) { renderDock(); requestAnimationFrame(() => { resize(); flashHud(); }); }
+  }
   function toggleFinger() {
     settings.penOnly = penOnly() ? 'off' : 'on'; saveSettings(); refreshFinger();
     toast(penOnly() ? 'Pen only — fingers scroll & zoom' : 'Finger drawing on');
   }
   function moreMenu(anchor) {
     const cur = currentPageIndex();
+    const simple = settings.simple !== false, curPage = pages[cur];
     menu(anchor, [
+      ...(simple ? [
+        { icon: 'open', label: 'Pages & contents', on: togglePages },
+        { icon: 'bookmark', label: curPage && curPage.bm ? 'Remove bookmark' : 'Bookmark this page', on: toggleBookmark },
+        { icon: 'mic', label: rec ? 'Stop recording' : 'Record audio', on: toggleRecord },
+        recordings.length ? { icon: 'play', label: `Recordings (${recordings.length})`, on: () => recordingsMenu(anchor) } : null,
+        { icon: 'search', label: 'Search', on: openFind },
+        { icon: 'book', label: 'Reading & view', on: () => viewMenu(anchor) },
+        { icon: 'save', label: 'Export & share', on: () => exportMenu(anchor) },
+        { icon: 'full', label: 'Full screen', on: () => setFull(true) },
+        '-'] : []),
       { icon: 'plus', label: 'Add page', on: () => addPageMenu(anchor) },
-      innerWidth <= 520 ? { icon: 'save', label: 'Export & share', on: () => exportMenu(anchor) } : null,
-      { icon: 'image', label: penOnly() ? 'Draw with finger: off' : 'Draw with finger: on', on: toggleFinger },
+      !simple && innerWidth <= 520 ? { icon: 'save', label: 'Export & share', on: () => exportMenu(anchor) } : null,
+      { icon: 'hand', label: penOnly() ? 'Draw with finger: off' : 'Draw with finger: on', on: toggleFinger },
       { icon: 'full', label: ui.min ? 'Show full toolbar' : 'Minimise toolbar', on: () => setMin(!ui.min) },
       '-',
-      { emoji: '⏱️', label: settings.timer ? 'Focus timer (running)' : 'Focus timer', on: () => Focus.dialog(anchor) },
-      { emoji: '📼', label: 'Cover all study tape', on: () => setAllTape(true) },
-      { emoji: '👀', label: 'Reveal all study tape', on: () => setAllTape(false) },
+      { icon: 'timer', label: settings.timer ? 'Focus timer (running)' : 'Focus timer', on: () => Focus.dialog(anchor) },
+      { icon: 'eyeoff', label: 'Cover all study tape', on: () => setAllTape(true) },
+      { icon: 'eye', label: 'Reveal all study tape', on: () => setAllTape(false) },
       '-',
       { icon: 'layout', label: 'Page template & paper', on: () => changeTemplate(cur, anchor) },
       { icon: 'copy', label: 'Paste', on: paste },
@@ -1881,5 +1912,5 @@ window.Editor = (() => {
     if (e.key === 'PageUp') goPage(currentPageIndex() - 1);
   }
 
-  return { open: openNb, close, isOpen: () => open, refreshFinger, _debug: () => ({ cam: { ...cam }, W, H, fitS, dpr, rect: stage.getBoundingClientRect().toJSON() }) };
+  return { open: openNb, close, isOpen: () => open, refreshFinger, applySimple, _debug: () => ({ cam: { ...cam }, W, H, fitS, dpr, rect: stage.getBoundingClientRect().toJSON() }) };
 })();

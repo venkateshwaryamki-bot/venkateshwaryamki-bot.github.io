@@ -654,3 +654,23 @@ a.btn { text-decoration: none; }
 @media (max-width: 1000px) { .recent-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .findbar { z-index: 8; }
+
+/* ---------- simple writing screen ---------- */
+#editor.simple .ed-top > .sep,
+#editor.simple #ed-search, #editor.simple #ed-view, #editor.simple #ed-bookmark, #editor.simple #ed-pages,
+#editor.simple #ed-export, #editor.simple #ed-full, #editor.simple .ed-dot,
+#editor.simple #ed-rec:not(.recording),
+#editor.simple .tool[data-tool="tape"], #editor.simple .tool[data-tool="laser"],
+#editor.simple .tool[data-action="sticker"], #editor.simple .tool[data-action="image"],
+#editor.simple #favs, #editor.simple #favs-sep { display: none !important; }
+.insert-btn { display: none; }
+#editor.simple .insert-btn { display: grid; }
+#editor.simple .save-state:not(.err) { display: none; }
+.save-state.err { color: var(--danger); } .save-state.err::before { background: var(--danger); }
+#editor.simple .ed-top { border-bottom: 0; }
+#editor.simple .ed-title { font-weight: 650; color: var(--text-2); }
+#editor.simple .dock { border-bottom: 1px solid var(--line); box-shadow: none; padding: 3px 10px; gap: 0; }
+#editor.simple .tool { width: 42px; height: 40px; }
+#editor.simple .hud > * { opacity: 0; pointer-events: none; transition: opacity .4s; }
+#editor.simple .hud.show > *:not(.spacer) { opacity: 1; pointer-events: auto; }
+#editor.simple #addpage-end { opacity: .7; }
