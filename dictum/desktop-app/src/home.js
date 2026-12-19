@@ -79,7 +79,7 @@
     $('modeName').textContent = S.modes[S.settings.mode] ? S.modes[S.settings.mode].label : 'Clean';
     $('modes').innerHTML = Object.entries(S.modes).map(([k, m]) =>
       `<button class="mode${S.settings.mode === k ? ' on' : ''}" data-mode="${k}"><b>${esc(m.label)}</b><span>${esc(m.hint)}</span></button>`).join('');
-    $('polishNote').innerHTML = S.settings.apiKey ? 'Hold Shift while dictating' : 'Add a Claude API key in <button class="link" data-goto="settings">Settings</button> to use';
+    $('polishNote').textContent = 'Hold Shift while dictating · free, runs on this computer';
     const words = S.stats.words || 0;
     $('stWords').textContent = words.toLocaleString();
     $('stCount').textContent = (S.stats.count || 0).toLocaleString();
@@ -108,6 +108,15 @@
     fillSelect($('language'), S.languages, s.language);
     fillSelect($('model'), Object.entries(S.models), s.model);
     fillSelect($('aiModel'), S.aiModels, s.aiModel);
+    $('polishEngine').value = s.polishEngine;
+    const claude = s.polishEngine === 'claude';
+    document.querySelectorAll('.claude-only').forEach((el) => { el.style.display = claude ? '' : 'none'; });
+    $('aiRow').style.display = claude ? 'none' : '';
+    $('engineNote').textContent = claude ? 'Best quality. Text is sent to Anthropic; needs an API key.' : 'Private and free. Text never leaves this computer.';
+    const ai = S.localAi || {};
+    $('aiStatus').textContent = ai.status === 'ready' ? 'Ready.' : ai.status === 'downloading' ? 'Downloading… ' + Math.round((ai.progress || 0) * 100) + '%'
+      : ai.status === 'error' ? 'Download failed. Check your internet and try again.' : 'Downloads once (about 1.1 GB) the first time you polish, or now.';
+    $('aiDownload').style.display = ai.status === 'ready' || ai.status === 'downloading' ? 'none' : '';
     $('hfKey').textContent = S.handsfreeShortcut;
     for (const id of ['commands', 'fillers', 'grammar', 'trailingSpace', 'alwaysPolish', 'launchAtLogin']) $(id).checked = !!s[id];
     for (const id of ['dictionary', 'custom', 'apiKey']) if (document.activeElement !== $(id)) $(id).value = s[id] || '';
@@ -132,7 +141,8 @@
     else if (t.dataset.goto) go(t.dataset.goto);
   });
 
-  for (const id of ['hotkey', 'language', 'model', 'aiModel']) $(id).addEventListener('change', (e) => update({ [id]: e.target.value }));
+  $('aiDownload').addEventListener('click', () => dictum.invoke('home:downloadAi'));
+  for (const id of ['hotkey', 'language', 'model', 'aiModel', 'polishEngine']) $(id).addEventListener('change', (e) => update({ [id]: e.target.value }));
   for (const id of ['commands', 'fillers', 'grammar', 'trailingSpace', 'alwaysPolish', 'launchAtLogin']) $(id).addEventListener('change', (e) => update({ [id]: e.target.checked }));
   for (const id of ['dictionary', 'custom', 'apiKey']) {
     let t = null;

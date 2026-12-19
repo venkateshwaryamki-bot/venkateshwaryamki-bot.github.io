@@ -12,6 +12,7 @@ const store = require('./store');
 const transcriber = require('./transcriber');
 const { pasteText, undo } = require('./paste');
 const { polish, describeError } = require('./polish');
+const localai = require('./localai');
 const core = require('./shared/core.js');
 
 const IS_MAC = process.platform === 'darwin';
@@ -58,6 +59,7 @@ let rec = null;            // the dictation in progress
 let seq = 0;
 let model = { status: 'loading', progress: null, error: null };
 let lastText = '';
+let localAi = { status: 'idle', progress: null };   // the free on-device AI model
 let pillTimer = null;
 let accessibilityTimer = null;
 
@@ -68,6 +70,18 @@ function modelDirs() {
   return transcriber.defaultDirs(process.resourcesPath, app.getPath('userData'), !app.isPackaged);
 }
 
+// Get the free on-device AI ready in the background, so the first Shift-polish doesn't wait for a download.
+async function prepareLocalAi() {
+  if (localai.ready() || localAi.status === 'downloading') return true;
+  localAi = { status: 'downloading', progress: 0 }; changed();
+  try {
+    await localai.load(modelDirs(), (p) => { localAi = { status: 'downloading', progress: p }; changed(); });
+    localAi = { status: 'ready', progress: 1 };
+  } catch (e) { console.error('local AI', e); localAi = { status: 'error', progress: null }; }
+  changed();
+  return true;
+}
+
 async function loadModel() {
   const key = store.settings.model;
   model = { status: 'loading', progress: null, error: null };
@@ -76,6 +90,7 @@ async function loadModel() {
     await transcriber.load(key, modelDirs(), (p) => { model.progress = p; changed(); });
     if (store.settings.model !== key) return; // switched again meanwhile
     model = { status: 'ready', progress: 1, error: null };
+    if (store.settings.polishEngine !== 'claude' && !SMOKE) setTimeout(prepareLocalAi, 20000);
   } catch (e) {
     console.error('model load failed', e);
     model = { status: 'error', progress: null, error: friendlyModelError(e) };
@@ -151,13 +166,26 @@ async function finish() {
     let note = null;
     let polished = false;
     if (r.polish) {
-      if (!s.apiKey) note = 'Add a Claude API key in Settings to polish';
-      else {
-        showPill({ state: 'polishing', text: core.MODES[s.mode] ? core.MODES[s.mode].label : 'Clean' });
-        try {
+      const label = core.MODES[s.mode] ? core.MODES[s.mode].label : 'Clean';
+      const useClaude = s.polishEngine === 'claude' && s.apiKey;
+      showPill({ state: 'polishing', text: label });
+      try {
+        if (useClaude) {
           text = await polish({ text, mode: s.mode, apiKey: s.apiKey, model: s.aiModel, custom: s.custom, dictionary: s.dictionary });
           polished = true;
-        } catch (e) { note = describeError(e); }
+        } else {
+          const res = await localai.polish({ text, mode: s.mode, custom: s.custom }, modelDirs(), (p) => {
+            localAi = { status: 'downloading', progress: p };
+            showPill({ state: 'polishing', text: 'Downloading free AI · ' + Math.round(p * 100) + '%' });
+            changed();
+          });
+          localAi = { status: 'ready', progress: 1 };
+          text = res.text; polished = res.changed;
+        }
+      } catch (e) {
+        console.error('polish failed', e);
+        localAi = useClaude ? localAi : { status: 'error', progress: null };
+        note = useClaude ? describeError(e) : 'AI polish unavailable (' + String(e.message || e).slice(0, 60) + '). Inserted as spoken.';
       }
     }
     const out = text + (s.trailingSpace && !/\s$/.test(text) ? ' ' : '');
@@ -415,6 +443,7 @@ function snapshot() {
     history: store.history,
     stats: store.stats,
     model,
+    localAi,
     state,
     permissions: permissions(),
     hotkeys: HOTKEYS,
@@ -450,6 +479,7 @@ function registerIpc() {
   ipcMain.handle('home:open', (_e, url) => { openLink(String(url)); return true; });
   ipcMain.handle('home:openData', () => shell.openPath(store.path()));
   ipcMain.handle('home:retryModel', () => { loadModel(); return true; });
+  ipcMain.handle('home:downloadAi', () => prepareLocalAi());
   ipcMain.handle('home:askAccessibility', () => {
     systemPreferences.isTrustedAccessibilityClient(true);
     shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility');
@@ -522,6 +552,13 @@ async function smokeTest() {
     result.raw = await transcriber.transcribe(readWav(SMOKE), 'en');
     result.transcribeMs = Date.now() - t1;
     result.text = core.clean(result.raw, { whisper: true, grammar: true });
+    if (process.argv.includes('--smoke-ai')) {
+      try {
+        const t2 = Date.now();
+        const res = await localai.polish({ text: 'um hi priya so the report is ready i will send it by friday no wait monday thanks', mode: 'email' }, modelDirs());
+        result.ai = res.text; result.aiChanged = res.changed; result.aiMs = Date.now() - t2;
+      } catch (e) { result.aiError = String((e && e.stack) || e).slice(0, 600); }
+    }
     result.ok = !!result.text;
   } catch (e) {
     result.error = String((e && e.stack) || e);

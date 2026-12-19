@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const INVOKE = new Set(['home:state', 'home:update', 'home:welcomed', 'home:clearHistory', 'home:copy', 'home:open',
-  'home:openData', 'home:retryModel', 'home:askAccessibility', 'home:askMic']);
+  'home:openData', 'home:retryModel', 'home:downloadAi', 'home:askAccessibility', 'home:askMic']);
 const SEND = new Set(['rec:data', 'rec:error', 'pill:action']);
 const ON = new Set(['home:state', 'home:page', 'pill:show', 'pill:hide', 'rec:start', 'rec:stop', 'rec:cancel']);
 

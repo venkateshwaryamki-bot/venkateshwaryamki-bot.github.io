@@ -66,7 +66,7 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng xvfb >/dev/null
           espeak-ng -s 140 -w speech.wav "Hello there. This is a test of Dictum, comma, the voice typing app."
-          xvfb-run -a dist/linux-unpacked/dictum --no-sandbox --smoke-test="$PWD/speech.wav" --smoke-out="$PWD/smoke.json" || true
+          xvfb-run -a dist/linux-unpacked/dictum --no-sandbox --smoke-ai --smoke-test="$PWD/speech.wav" --smoke-out="$PWD/smoke.json" || true
 
       - name: Smoke test (macOS)
         if: matrix.name == 'macos'
@@ -90,6 +90,7 @@ jobs:
       - name: Check smoke test result
         run: |
           cat smoke.json
+          node -e "const r=require('./smoke.json'); if(r.aiError){console.log('::error::Local AI failed: '+r.aiError.split('\\n')[0]);process.exit(1)} if(r.ai!==undefined){if(!r.aiChanged){console.log('::error::Local AI made no edit: '+r.ai);process.exit(1)} console.log('::notice::Local AI ('+r.aiMs+' ms): '+r.ai.replace(/\\n/g,' / '))}"
           node -e "const r=require('./smoke.json'); if(!r.ok||!/test/i.test(r.text)||!r.keyboardHook||!r.speechEngine){console.error('smoke test failed');process.exit(1)} console.log('Transcribed in '+r.transcribeMs+' ms: '+r.text)"
 
       - uses: actions/upload-artifact@v4

@@ -61,13 +61,13 @@ lives in your system tray (Mac: menu bar) and starts at login. No Python or term
 |---|---|
 | Hold **Right Ctrl** (Mac: **Right Option**), talk, let go | Cleaned text typed where your cursor is |
 | **Double-tap** the key | Hands-free: keep talking, tap once more to insert (also **Ctrl+Alt+Space**) |
-| Hold the key **+ Shift** | Also polished by Claude in your chosen style |
+| Hold the key **+ Shift** | Rewritten in your chosen style by a free AI model that runs on your computer (Claude optional) |
 | **Esc** while listening | Cancel |
 | Say "scratch that" | Undo the last insertion |
 
 The Dictum window has a try-it box, your history (searchable, one-click copy), usage stats and Settings:
 dictation key, language, speech model (Fast built-in, or Accurate, downloaded once), spoken punctuation,
-filler removal, dictionary, AI polish (key stored encrypted), open at login.
+filler removal, automatic grammar fixes, dictionary, AI polish (free on-device Qwen2.5 1.5B, downloaded once, about 1.1 GB; or Claude with your own key), open at login.
 
 First launch: Windows SmartScreen › **More info › Run anyway**. Mac › right-click › **Open**, then allow
 **Accessibility** and **Microphone**. Linux needs an X11 session; install `xdotool` for the most reliable typing.

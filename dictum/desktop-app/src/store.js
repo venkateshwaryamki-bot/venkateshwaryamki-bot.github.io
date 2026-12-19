@@ -16,6 +16,7 @@ const DEFAULTS = {
   trailingSpace: true,
   mode: 'clean',
   alwaysPolish: false,
+  polishEngine: 'local',   // 'local' (free, on this computer) or 'claude' (needs an API key)
   apiKey: '',
   aiModel: 'claude-opus-5-5',
   custom: '',
