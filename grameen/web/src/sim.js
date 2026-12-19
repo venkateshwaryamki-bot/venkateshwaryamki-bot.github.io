@@ -64,10 +64,10 @@ export const ITEMS = Object.fromEntries([
   I('mosambi_c', 'Mosambi Grade C', 'Produce', 'kg', 0, 16, 1, 'Small / juice grade', 0.035),
   I('ffb', 'Oil Palm FFB', 'Produce', 'kg', 0, 19.5, 1, 'Fresh fruit bunches', 0.004),
   I('ffb_low', 'Oil Palm FFB (over-ripe)', 'Produce', 'kg', 0, 15.5, 1, 'Over-ripe bunches', 0.004),
-  I('paddy', 'Paddy', 'Produce', 'kg', 0, 23.7, 1, 'MSP procurement', 0.01),
+  I('paddy', 'Paddy (Sanna, BPT-5204)', 'Produce', 'kg', 0, 28.89, 1, 'MSP ₹2,389/qtl + ₹500 Sanna bonus at the PACS centre', 0.004),
   I('maize', 'Maize', 'Produce', 'kg', 0, 24, 1, 'Grain', 0.02),
   I('groundnut', 'Groundnut pods', 'Produce', 'kg', 0, 72, 1, 'Dry pods', 0.02),
-  I('cotton', 'Cotton (kapas)', 'Produce', 'kg', 0, 77, 1, 'Seed cotton', 0.015),
+  I('cotton', 'Cotton (kapas)', 'Produce', 'kg', 0, 77.1, 1, 'CCI buys at MSP ₹7,710/qtl (medium staple)', 0.015),
   I('tomato', 'Tomato', 'Produce', 'kg', 0, 12, 1, 'Volatile price', 0.08),
   I('milk', 'Buffalo milk', 'Produce', 'L', 0, 48, 1, 'Sold to the dairy collection centre', 0.01),
   I('urea', 'Urea (46% N)', 'Fertilizer', 'kg', 266.5 / 45, 0, 45, '45 kg bag – nitrogen'),
@@ -95,7 +95,7 @@ const BW = {
   palm: { name: 'Oil palm borewell', cap: 220, yieldLpm: [150, 135, 115, 95, 80, 110, 175, 200, 210, 200, 185, 165] },
   mos: { name: 'Mosambi borewell', cap: 130, yieldLpm: [95, 85, 72, 60, 50, 70, 110, 125, 125, 120, 110, 100] },
 };
-export const ECON = { loanRate: 0.07, leaseRentPerAcre: 15000, wage: 550, transportPerKg: 0.8, commission: 0.06, farmGate: 0.15, tillService: 1800, pumpRepair: 6500 };
+export const ECON = { loanRate: 0.07, leaseRentPerAcre: 15000, wage: 550, transportPerKg: 0.8, commission: 0.06, hamali: 0.25, farmGate: 0.15, tillService: 1800, pumpRepair: 6500 };
 export const MACHINES = {
   trailer: { name: 'Tipping trailer (3 t)', price: 85000, rent: 0, speed: 8, fuel: 0.07, desc: 'Haul produce to the village – no transport charge.' },
   cultivator: { name: '9-tyne cultivator', price: 42000, rent: 700, speed: 3.2, fuel: 0.14, desc: 'Breaks and ploughs the soil. Fast primary tillage.' },
@@ -121,6 +121,8 @@ export const PLOT_SIZE = 63.6;
 /* ------------------------------------------------------------------ state */
 export let S = null;
 export const ui = { notify: () => {}, money: () => {} };
+/** Hooks other modules plug into (skills.js sets bonus). */
+export const mods = { bonus: () => 0 };
 export function setState(s) { S = s; }
 
 export function journal(text, level = 0) {
@@ -301,7 +303,7 @@ function mosDay() {
 export function mosHarvest(t) {
   if (!mosCanHarvest(t)) return null;
   const w = t.fw * (t.stage === MATURE ? 1 : 0.93), kg = (t.fruits * w) / 1000;
-  const a = clamp01((w - 160) / 80) * clamp01((t.q - 0.55) / 0.4);
+  const a = Math.min(1, clamp01((w - 160) / 80) * clamp01((t.q - 0.55) / 0.4) + mods.bonus('gradeA'));
   const c = clamp((175 - w) / 70 + (1 - t.q) * 0.35, 0, 1 - a), b = 1 - a - c;
   invAdd('mosambi_a', kg * a); invAdd('mosambi_b', kg * b); invAdd('mosambi_c', kg * c);
   t.yearKg += kg; S.stats.mosKg += kg;
@@ -356,6 +358,7 @@ export function palmHarvest(p) {
   if (!p.ripe.length) return null;
   const w = palmBunchKg(p); let good = 0, low = 0;
   for (const d of p.ripe) { if (d <= OPTIMAL_RIPE) good += w; else low += w * 0.9; }
+  const lf = 1 + mods.bonus('ffbKg'); good *= lf; low *= lf;
   const n = p.ripe.length; p.ripe = [];
   invAdd('ffb', good); invAdd('ffb_low', low); p.yearKg += good + low; S.stats.ffbKg += good + low;
   return { bunches: n, kg: good + low };
@@ -454,7 +457,7 @@ export function sowTile(p, k, cropId) {
 export function harvestTile(p, k) {
   if (p.stage !== 'Ready' || !p.sown[k] || p.cut[k]) return -1;
   const c = CROPS[p.crop]; p.cut[k] = true;
-  const kg = (c.yieldKg * p.acres * p.yp * (p.soil[k] >= 2 ? 1.05 : 1)) / 64;
+  const kg = (c.yieldKg * p.acres * p.yp * (p.soil[k] >= 2 ? 1.05 : 1) * (p.owner === 'nbr' ? 1 : 1 + mods.bonus('fieldYield'))) / 64;
   if (p.owner !== 'nbr') { invAdd(p.crop, kg); S.stats.cropKg += kg; }
   if (cutFrac(p) >= 1) { if (p.owner !== 'nbr') journal(`${p.name}: harvest complete.`, 1); p.stage = 'Harvested'; resetTiles(p); p.growth = 0; }
   return p.owner === 'nbr' ? 0 : kg;
@@ -471,7 +474,7 @@ export function pumpRunning(id) {
   if (pm.on) return true;
   return pm.auto && (pm.t0 <= pm.t1 ? h >= pm.t0 && h < pm.t1 : h >= pm.t0 || h < pm.t1);
 }
-export const pumpLpm = id => Math.min(BW[id].cap, BW[id].yieldLpm[month()]);
+export const pumpLpm = id => Math.min(BW[id].cap * ((S.bwMult || {})[id] || 1), BW[id].yieldLpm[month()] * ((S.bwMult || {})[id] || 1));
 export const BOREWELLS = BW;
 function irrigHour() {
   for (const id of ['palm', 'mos']) {
@@ -511,7 +514,19 @@ function marketDay() {
     S.pmul[id] = clamp((S.pmul[id] || 1) * (1 + R.gauss(0, it.vol)) * 0.97 + 0.03, 0.6, 1.6);
     S.prices[id] = +(it.sell * seasonalFactor(id, m) * S.pmul[id]).toFixed(2);
   }
+  // Oil palm FFB is not auctioned: the state fixes a price each month from the CPO/PKO import price and the oil extraction ratio (OER).
+  if (!S.ffbNotice || S.ffbNotice.m !== m) {
+    const prev = S.ffbNotice ? S.ffbNotice.t : 19500, t = Math.round(clamp(prev * (1 + R.gauss(0, 0.035)), 16500, 22500) / 10) * 10, oer = +(R.range(18.6, 19.6)).toFixed(1);
+    S.ffbNotice = { m, t, oer };
+    journal(`Oil palm price for ${MONTHS[m]} notified: ₹${fmtMoney(t)} per tonne of FFB (OER ${oer}%). Over-ripe and under-ripe bunches are paid less.`, 1);
+  }
+  S.prices.ffb = +(S.ffbNotice.t / 1000).toFixed(2); S.prices.ffb_low = +(S.ffbNotice.t * 0.8 / 1000).toFixed(2);
 }
+/** Telugu crop season: Vanakalam (kharif), Yasangi (rabi), Endakalam (summer). */
+export function cropSeason(m = month()) { return m >= 5 && m <= 9 ? 'Vanakalam' : m >= 10 || m <= 2 ? 'Yasangi' : 'Endakalam'; }
+/** Rain star (karte) the sun is in. Farmers time sowing by it: Rohini for nurseries, Mrigashira for the first rains. */
+export const KARTE = ['Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashira', 'Arudra', 'Punarvasu', 'Pushyami', 'Ashlesha', 'Makha', 'Pubba', 'Uttara', 'Hasta', 'Chitta', 'Swati', 'Vishakha', 'Anuradha', 'Jyeshta', 'Moola', 'Purvashada', 'Uttarashada', 'Shravana', 'Dhanishta', 'Shatabhisha', 'Purvabhadra', 'Uttarabhadra', 'Revati'];
+export function karte(dd = day()) { const doy = dateOf(dd).doy; return KARTE[Math.floor((((doy - 104) % 365) + 365) % 365 / (365.25 / 27)) % 27]; }
 export const cargoKg = () => Object.values(S.cargo).reduce((a, b) => a + b, 0);
 export const PRODUCE = () => Object.keys(ITEMS).filter(i => ITEMS[i].sell);
 export function loadCargo() {
@@ -525,11 +540,13 @@ export function sellCargo(id) {
   invAdd(id, q); delete S.cargo[id]; return sell(id, q, true);
 }
 export function sellQuote(id, qty, atCentre) {
-  const gross = priceOf(id) * qty;
-  const fruit = id.startsWith('mosambi'), comm = fruit && atCentre ? gross * ECON.commission : 0;
+  const gross = priceOf(id) * qty * (1 + mods.bonus('price'));
+  const fruit = id.startsWith('mosambi'), comm = fruit && atCentre ? gross * ECON.commission * (1 - mods.bonus('commCut')) : 0;
   const transport = atCentre ? 0 : qty * ECON.transportPerKg;
   const gate = atCentre ? 0 : gross * ECON.farmGate;
-  return { gross, comm, transport, gate, net: gross - comm - transport - gate };
+  // hamali: loading/unloading and weighing labour at the fruit market and market yard (about ₹25 per quintal)
+  const hamali = atCentre && id !== 'milk' && !id.startsWith('ffb') ? qty * ECON.hamali : 0;
+  return { gross, comm, transport, gate, hamali, net: gross - comm - transport - gate - hamali };
 }
 export function sell(id, qty, atCentre) {
   qty = Math.min(qty, inv(id)); if (qty <= 0) return null;
@@ -569,8 +586,11 @@ function labourDay() { // runs at 5 PM
   const keep = [];
   for (const c of S.contracts) {
     const wage = c.workers * ECON.wage;
-    ledger(-wage, c.job.includes('mos') ? 'Mosambi' : 'Oil palm', `Wages: ${c.workers} × ${JOBS[c.job].name}`);
-    let cap = c.workers * JOBS[c.job].perWorker, n = 0, kg = 0, ran = '';
+    let adv = 0;
+    if (c.ramulu && S.ramAdvance > 0) { adv = Math.min(wage, S.ramAdvance); S.ramAdvance -= adv; }
+    if (wage - adv > 0) ledger(-(wage - adv), c.job.includes('mos') ? 'Mosambi' : 'Oil palm', `Wages: ${c.ramulu ? 'Ramulu' : c.workers + ' ×'} ${JOBS[c.job].name}`);
+    if (adv) journal(`₹${fmtMoney(adv)} of Ramulu's wage went towards his advance (₹${fmtMoney(S.ramAdvance)} left).`, 0);
+    let cap = Math.round(c.workers * JOBS[c.job].perWorker * (c.ramulu && S.ramLoyal ? 1.25 : 1)), n = 0, kg = 0, ran = '';
     if (c.job === 'ffb') { for (const p of S.palms) { if (cap <= 0) break; if (p.ripe.length) { const r = palmHarvest(p); kg += r.kg; n++; cap--; } } ran = `${n} palms harvested, ${kg.toFixed(0)} kg FFB to the store`; }
     else if (c.job === 'mos_harvest') { for (const t of S.mos) { if (cap <= 0) break; if (mosCanHarvest(t)) { const r = mosHarvest(t); kg += r.kg; n++; cap--; } } ran = `${n} trees picked, ${kg.toFixed(0)} kg fruit graded`; }
     else if (c.job === 'weed_mos' || c.job === 'weed_palm') { const arr = (c.job === 'weed_mos' ? S.mos : S.palms).slice().sort((a, b) => b.weeds - a.weeds); for (const t of arr) { if (cap <= 0 || t.weeds < 5) break; t.weeds = 0; n++; cap--; } ran = `${n} basins weeded`; }
@@ -593,10 +613,14 @@ function eventsDay() {
   if (R.chance(0.003)) { const id = R.chance(0.5) ? 'mosambi_a' : 'tomato'; S.pmul[id] = (S.pmul[id] || 1) * 1.3; journal(`Market news: ${ITEMS[id].name} prices jump after short arrivals.`, 1); }
   const d = dateOf(day());
   if (d.d === 15 && (d.m === 5 || d.m === 11)) { const amt = 6000 * 13; ledger(amt, 'General', `Rythu Bharosa ${d.m === 5 ? 'Vanakalam' : 'Yasangi'} support (13 acres)`); journal(`Rythu Bharosa: ₹${fmtMoney(amt)} investment support credited by the Telangana government.`, 1); }
+  if (d.d === 2 && (d.m === 3 || d.m === 7 || d.m === 11)) { ledger(2000, 'General', 'PM-KISAN instalment'); journal('PM-KISAN: ₹2,000 instalment credited to your bank account.', 1); }
+  if (d.d === 1 && ADVISORY[d.m]) journal(`Rythu Vedika advisory: ${ADVISORY[d.m]}`, 0);
   spoilage(); jobsDay();
   if (d.d === 1) {
     const interest = (S.loan * ECON.loanRate) / 12;
-    if (S.loan > 0) { S.loan += interest; journal(`Bank: ₹${fmtMoney(interest)} interest added to your KCC loan.`, 0); }
+    if (S.loan > 0) { S.loan += interest; S.yrInt = (S.yrInt || 0) + interest; journal(`Bank: ₹${fmtMoney(interest)} interest added to your KCC loan (7% a year).`, 0); }
+    // Prompt Repayment Incentive: repay at least the year's interest and the Centre refunds 3 of the 7 points.
+    if (d.m === 3) { const yi = S.yrInt || 0, paid = S.yrPaid || 0; if (yi > 0 && paid >= yi) { const pri = yi * 3 / 7; S.loan = Math.max(0, S.loan - pri); journal(`KCC Prompt Repayment Incentive: ₹${fmtMoney(pri)} interest waived – your effective rate was 4%.`, 1); } else if (yi > 0) journal('KCC: you repaid less than the year\'s interest, so you lost the 3% prompt repayment incentive. Repay on time next year.', 2); S.yrInt = 0; S.yrPaid = 0; }
     if (d.m === 0 || d.m === 6) { const rent = ECON.leaseRentPerAcre * 6 / 2; ledger(-rent, 'Leased land', 'Half-yearly lease rent (6 acres)'); journal(`Paid ₹${fmtMoney(rent)} half-yearly rent for the leased land.`, 1); }
   }
 }
@@ -609,6 +633,20 @@ function spoilage() {
   }
   if (ffbWarn > 20) journal(`${ffbWarn.toFixed(0)} kg of stored FFB went over-ripe overnight. Oil palm bunches must reach the collection centre within a day.`, 2);
 }
+const ADVISORY = {
+  0: 'Mosambi Ambe bahar: keep a light water stress till end of January, then irrigate to bring on flowering.',
+  1: 'Citrus psylla attack on the new flush. Spray imidacloprid or neem oil when tender leaves curl.',
+  2: 'Oil palm: summer is here. Do not let basins dry – bunch failure shows up 2 years later. Mulch with cut fronds.',
+  3: 'Heat above 40°C. Irrigate at night or dawn, whitewash young trunks, give cattle water three times a day.',
+  4: 'Deep summer ploughing kills pupae of pests. Get soil tested at the Rythu Vedika before Vanakalam.',
+  5: 'Mrigashira karte: first rains. Sow cotton and maize after 60 mm of rain. Apply DAP at sowing.',
+  6: 'Citrus canker spreads with rain splash. Spray copper oxychloride on mosambi; drain standing water.',
+  7: 'Oil palm: check crowns for rhinoceros beetle holes. Top-dress urea on paddy at tillering.',
+  8: 'Hasta bahar for mosambi. Watch for fruit drop after heavy rain; apply potash.',
+  9: 'Paddy harvest season. PACS and IKP centres open for MSP procurement – keep moisture below 17%.',
+  10: 'Yasangi sowing: groundnut and maize. Give mosambi its post-monsoon NPK dose.',
+  11: 'Winter: Ganoderma butt rot in old palms shows as unopened spears. Report to the oil palm field officer.',
+};
 /* ---------- panchayat job board (neighbour fields) */
 export const NBR = ['N1', 'N2'];
 function jobsDay() {
@@ -639,7 +677,7 @@ export function checkJobs() {
   return null;
 }
 export function takeLoan(a) { S.loan += a; ledger(a, 'General', 'KCC loan drawn'); }
-export function repayLoan(a) { a = Math.min(a, S.loan, S.cash); if (a <= 0) return 0; S.loan -= a; S.cash -= a; S.ledger.unshift({ d: day(), a: -Math.round(a), e: 'General', desc: 'Loan repayment' }); ui.money(-a); return a; }
+export function repayLoan(a) { a = Math.min(a, S.loan, S.cash); if (a <= 0) return 0; S.loan -= a; S.cash -= a; S.yrPaid = (S.yrPaid || 0) + a; S.ledger.unshift({ d: day(), a: -Math.round(a), e: 'General', desc: 'Loan repayment' }); ui.money(-a); return a; }
 
 /* ------------------------------------------------------------------ time */
 export function advanceMinutes(mins) {

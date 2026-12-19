@@ -3,6 +3,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { S, PLOT_SIZE, mosHasFruit, mosCanHarvest, CROPS, sunTimes, dateOf, day, hourF, pumpRunning, canalFlowing } from './sim.js';
 import { makePerson } from './chars.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 export const W = { anchors: {}, roofs: [] };
 const MC = {};
@@ -92,28 +97,136 @@ export function buildWorld(canvas, quality) {
   r.setPixelRatio(Math.min(window.devicePixelRatio, quality > 1 ? 2 : quality > 0 ? 1.5 : 1));
   r.setSize(window.innerWidth, window.innerHeight, false);
   r.outputColorSpace = THREE.SRGBColorSpace;
+  // filmic tone mapping: rich highlights at noon, soft roll-off at sunset
+  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.18;
   if (SH) { r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; }
   W.renderer = r;
+  W.quality = quality;
   const scene = (W.scene = new THREE.Scene());
-  scene.fog = new THREE.Fog(0xc9d8e0, 90, quality > 0 ? 560 : 340);
+  scene.fog = new THREE.Fog(0xc9d8e0, 70, quality > 0 ? 640 : 380);
   W.camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.25, 1500);
   W.hemi = new THREE.HemisphereLight(0xdfefff, 0x8a6a40, 1.1); scene.add(W.hemi);
   W.sun = new THREE.DirectionalLight(0xfff1d6, 1.8); scene.add(W.sun); scene.add(W.sun.target);
-  if (SH) { W.sun.castShadow = true; const s = W.sun.shadow; s.mapSize.set(quality > 1 ? 2048 : 1024, quality > 1 ? 2048 : 1024); const e = quality > 1 ? 55 : 40; Object.assign(s.camera, { left: -e, right: e, top: e, bottom: -e, near: 10, far: 400 }); s.bias = -0.0008; s.normalBias = 0.04; }
+  if (SH) { W.sun.castShadow = true; const s = W.sun.shadow; s.mapSize.set(2048, 2048); s.radius = quality > 1 ? 3 : 2; const e = quality > 1 ? 55 : 40; Object.assign(s.camera, { left: -e, right: e, top: e, bottom: -e, near: 10, far: 400 }); s.bias = -0.0008; s.normalBias = 0.04; }
   makeTextures();
   buildSky();
+  buildHorizon(quality);
+  if (quality > 1) buildPost();
   // ground + soils
-  plane(2400, 2000, mat(0xffffff, { map: TEX.ground }), 85, -20, 0);
+  { const gg = new THREE.PlaneGeometry(2400, 2000, 160, 130), pos = gg.attributes.position, col = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), n = fbm(x * 0.012, y * 0.012), d = fbm(x * 0.05 + 7, y * 0.05 - 3);
+      const dry = Math.min(1, Math.max(0, n * 1.6 - 0.25)); col[i * 3] = 0.86 + dry * 0.22 + d * 0.06; col[i * 3 + 1] = 0.9 + dry * 0.08 - d * 0.04; col[i * 3 + 2] = 0.8 - dry * 0.1; }
+    gg.setAttribute('color', new THREE.BufferAttribute(col, 3)); const gm = new THREE.Mesh(gg, mat(0xffffff, { map: TEX.ground, vertexColors: true })); gm.rotation.x = -Math.PI / 2; gm.position.set(85, 0, -20); add(gm, W.scene, false, true); }
   plane(245, 190, mat(0xffffff, { map: TEX.black }), 97, 145, 0.03);
   plane(132, 100, mat(0xffffff, { map: TEX.red }), 105, -0.5, 0.03);
   const yard = mat(0xffffff, { map: TEX.murram }); yard.map = TEX.murram.clone(); yard.map.repeat.set(8, 2); yard.map.needsUpdate = true; plane(64, 15, yard, 2, -18.5, 0.04);
   buildRoads(); buildCanal();
-  buildFarmhouse(); buildYard(); buildDetails(); buildPumpHouses(); buildIrrigation(); buildVillage(); buildNature(quality);
+  buildFarmhouse(); buildYard(); buildDetails(); buildLife(); buildPumpHouses(); buildIrrigation(); buildVillage(); buildNature(quality);
   buildMosambi(); buildPalms(); buildPlots(); buildTractor(); buildPlayer(); buildRain(); buildGrass(quality);
   label('Oil Palm – 10 acres', 95, 6, 50, { te: 'ఆయిల్ పామ్ తోట', scale: 0.9 });
   label('Mosambi – 3 acres', 105, 6, -50, { te: 'బత్తాయి తోట', scale: 0.9 });
   label('Leased land – 6 acres', -118, 6, -61, { te: 'కౌలు భూమి', scale: 0.9 });
   return W;
+}
+
+/** Smooth value noise for terrain and rock variation (0..1). */
+function vnoise(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi; const h = (a, b) => { const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return n - Math.floor(n); }; const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v; }
+function fbm(x, y) { return vnoise(x, y) * 0.55 + vnoise(x * 2.1, y * 2.1) * 0.3 + vnoise(x * 4.3, y * 4.3) * 0.15; }
+
+/* ------------------------------------------------------------------ Deccan horizon: granite tors and far ridges */
+function buildHorizon(q) {
+  // distant ridge ring, coloured each frame towards the horizon colour (aerial perspective)
+  const seg = 160, R = 1050, g = new THREE.CylinderGeometry(R, R, 1, seg, 1, true), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { if (p.getY(i) > 0) { const a = Math.atan2(p.getZ(i), p.getX(i)); p.setY(i, 18 + fbm(a * 3 + 10, 1.7) * 95 + vnoise(a * 14, 3) * 18); } else p.setY(i, -5); }
+  g.computeVertexNormals();
+  W.ridgeMat = new THREE.MeshBasicMaterial({ color: 0x8a95a0, fog: false, side: THREE.BackSide });
+  W.ridge = new THREE.Mesh(g, W.ridgeMat); W.ridge.renderOrder = -0.5; W.scene.add(W.ridge);
+  const g2 = new THREE.CylinderGeometry(R * 0.82, R * 0.82, 1, seg, 1, true), p2 = g2.attributes.position;
+  for (let i = 0; i < p2.count; i++) { if (p2.getY(i) > 0) { const a = Math.atan2(p2.getZ(i), p2.getX(i)); p2.setY(i, 6 + Math.max(0, fbm(a * 5 - 4, 9.3) - 0.35) * 120); } else p2.setY(i, -5); }
+  W.ridge2Mat = new THREE.MeshBasicMaterial({ color: 0x6f7a72, fog: false, side: THREE.BackSide });
+  W.ridge2 = new THREE.Mesh(g2, W.ridge2Mat); W.ridge2.renderOrder = -0.4; W.scene.add(W.ridge2);
+  // granite tors: stacked, rounded boulders – the signature of the Telangana plateau
+  const rg = new THREE.IcosahedronGeometry(1, 2), rp = rg.attributes.position;
+  for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i), k = 1 + (vnoise(x * 2 + 5, z * 2 + y) - 0.5) * 0.28; rp.setXYZ(i, x * k, y * k * 0.82, z * k); }
+  rg.computeVertexNormals();
+  const tors = []; const r = mulberry(77);
+  const far = (q > 0 ? 34 : 18);
+  for (let i = 0; i < far; i++) { const a = r() * Math.PI * 2, d = 420 + r() * 230; tors.push([85 + Math.cos(a) * d, -20 + Math.sin(a) * d, 1.4 + r() * 1.6]); }
+  for (const [x, z] of [[-300, 120], [-280, -280], [260, -260], [560, 60], [600, -220], [-60, 330], [300, 330]]) tors.push([x, z, 0.8 + r() * 0.6]);
+  const n = tors.length * 9, inst = new THREE.InstancedMesh(rg, new THREE.MeshLambertMaterial({ color: 0xffffff }), n), m = new THREE.Matrix4(), c = new THREE.Color(), qq = new THREE.Quaternion(), e = new THREE.Euler();
+  let k = 0;
+  for (const [x, z, sc] of tors) {
+    const cnt = 5 + Math.floor(r() * 5); let top = 0;
+    for (let j = 0; j < cnt && k < n; j++) {
+      const s = (j < 3 ? 6 + r() * 7 : 3 + r() * 5) * sc, ox = (r() - 0.5) * 14 * sc, oz = (r() - 0.5) * 14 * sc, y = j < 3 ? s * 0.55 : top + s * 0.6;
+      if (j >= 3) top = y + s * 0.4; else top = Math.max(top, s * 1.1);
+      m.compose(new THREE.Vector3(x + (j >= 3 ? ox * 0.3 : ox), y, z + (j >= 3 ? oz * 0.3 : oz)), qq.setFromEuler(e.set(r() * 0.5, r() * 6, r() * 0.5)), new THREE.Vector3(s * (0.9 + r() * 0.4), s, s * (0.9 + r() * 0.3)));
+      inst.setMatrixAt(k, m); c.setHSL(0.06 + r() * 0.04, 0.1 + r() * 0.08, 0.5 + r() * 0.14); inst.setColorAt(k++, c);
+    }
+  }
+  inst.count = k; add(inst, W.scene, true, true); inst.computeBoundingSphere();
+}
+
+/* ------------------------------------------------------------------ post-processing (High quality only) */
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, warmth: { value: 0.04 }, sat: { value: 1.1 }, contrast: { value: 1.06 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float warmth, sat, contrast; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.2126,0.7152,0.0722));
+      vec3 col = mix(vec3(l), c.rgb, sat); col = (col - 0.18) * contrast + 0.18; col += vec3(warmth, warmth*0.4, -warmth*0.6) * l;
+      gl_FragColor = vec4(max(col, 0.0), c.a); }`,
+};
+function buildPost() {
+  const r = W.renderer, size = r.getDrawingBufferSize(new THREE.Vector2());
+  const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+  const comp = new EffectComposer(r, rt);
+  comp.addPass(new RenderPass(W.scene, W.camera));
+  W.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.22, 0.6, 0.92); comp.addPass(W.bloom);
+  W.grade = new ShaderPass(GradeShader); comp.addPass(W.grade);
+  comp.addPass(new OutputPass());
+  W.composer = comp;
+}
+/** Draw one frame (through the composer on High quality). */
+export function renderWorld() { if (W.composer) W.composer.render(); else W.renderer.render(W.scene, W.camera); }
+export function resizeWorld(w, h) { W.camera.aspect = w / h; W.camera.updateProjectionMatrix(); W.renderer.setSize(w, h, false); if (W.composer) { W.composer.setPixelRatio(W.renderer.getPixelRatio()); W.composer.setSize(w, h); } }
+
+/* ------------------------------------------------------------------ village life: cattle egrets and butterflies */
+function buildLife() {
+  W.egrets = [];
+  const white = mat(0xf7f5ee), beak = mat(0xe0a020), leg = mat(0x333333);
+  const spots = [[-22, -22], [-18, -24], [-27, -21], [-110, -30], [-104, -36], [-160, -95], [-150, -100], [-60, -120]];
+  for (const [x, z] of spots) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), white); body.scale.set(1, 0.8, 1.7); body.position.y = 0.42; add(body, g);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.26, 5), white); neck.position.set(0, 0.6, 0.18); neck.rotation.x = 0.5; add(neck, g, false);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), white); head.position.set(0, 0.72, 0.26); add(head, g, false);
+    const b = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.14, 4), beak); b.rotation.x = Math.PI / 2; b.position.set(0, 0.71, 0.36); g.add(b);
+    for (const sx of [-0.05, 0.05]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.32, 3), leg); l.position.set(sx, 0.16, 0); g.add(l); }
+    g.position.set(x, 0, z); g.rotation.y = rnd() * 6; g.userData = { hx: x, hz: z, t: rnd() * 10, head, neck };
+    W.scene.add(g); W.egrets.push(g);
+  }
+  W.butterflies = [];
+  const wingG = new THREE.PlaneGeometry(0.12, 0.09); wingG.translate(0.06, 0, 0);
+  for (let i = 0; i < 10; i++) {
+    const col = [0xffb300, 0xffffff, 0x4fc3f7, 0xff7043, 0xfff176][i % 5], m = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide });
+    const g = new THREE.Group(), l = new THREE.Mesh(wingG, m), r2 = new THREE.Mesh(wingG, m); r2.rotation.y = Math.PI; g.add(l, r2);
+    const home = i < 5 ? [4 + rnd() * 10, 6 + rnd() * 6] : [70 + rnd() * 40, -60 + rnd() * 30];
+    g.userData = { home, ph: rnd() * 10, l, r: r2 }; W.scene.add(g); W.butterflies.push(g);
+  }
+}
+function updateLife(dt, t) {
+  for (const e of W.egrets) {
+    const u = e.userData; u.t += dt;
+    const k = Math.floor(u.t / 3) % 3; // walk, peck, stand
+    if (k === 0) { e.rotation.y += Math.sin(u.t * 0.7) * dt * 0.6; e.position.x += Math.sin(e.rotation.y) * dt * 0.35; e.position.z += Math.cos(e.rotation.y) * dt * 0.35; e.position.y = Math.abs(Math.sin(u.t * 9)) * 0.02; }
+    const dx = e.position.x - u.hx, dz = e.position.z - u.hz; if (dx * dx + dz * dz > 30) e.rotation.y = Math.atan2(-dx, -dz);
+    u.neck.rotation.x = k === 1 ? 1.4 + Math.sin(u.t * 6) * 0.3 : 0.5; u.head.position.set(0, k === 1 ? 0.5 : 0.72, k === 1 ? 0.34 : 0.26);
+  }
+  for (const b of W.butterflies) {
+    const u = b.userData, a = t * 0.6 + u.ph;
+    b.position.set(u.home[0] + Math.sin(a) * 3 + Math.sin(a * 2.3) * 1.2, 0.8 + Math.sin(a * 1.7) * 0.5, u.home[1] + Math.cos(a * 0.8) * 3);
+    b.rotation.y = -a; const f = Math.sin(t * 22 + u.ph) * 1.1; u.l.rotation.z = f; u.r.rotation.z = -f;
+  }
 }
 
 /* ------------------------------------------------------------------ sky */
@@ -345,6 +458,7 @@ function buildDetails() {
   dog.position.set(-3.2, 0.3, -10.8); dog.rotation.y = 0.6; W.scene.add(dog); W.dog = dog;
 }
 function updateDetails(dt, t) {
+  if (W.egrets) updateLife(dt, t);
   if (!W.hens) return;
   for (const h of W.hens) {
     const u = h.userData;
@@ -685,10 +799,11 @@ export function updatePlots() {
     for (let k = 0; k < 64; k++) {
       const soil = p.soil[k], sown = p.sown[k], cut = p.cut[k];
       if (cut) tmpC.setRGB(0.72, 0.62, 0.38);
-      else if (soil >= 2) tmpC.setRGB(0.42 - wet * 0.16, 0.3 - wet * 0.11, 0.2 - wet * 0.06);
-      else if (soil === 1) tmpC.setRGB(0.5 - wet * 0.16, 0.38 - wet * 0.11, 0.26 - wet * 0.06);
-      else tmpC.setRGB(0.62 - wet * 0.1, 0.58 - wet * 0.08, 0.36).lerp(new THREE.Color(0.42, 0.55, 0.25), Math.min(1, p.weeds / 90));
+      else if (soil >= 2) tmpC.setRGB(0.5 - wet * 0.16, 0.37 - wet * 0.11, 0.26 - wet * 0.06);
+      else if (soil === 1) tmpC.setRGB(0.58 - wet * 0.16, 0.45 - wet * 0.11, 0.32 - wet * 0.06);
+      else tmpC.setRGB(0.64 - wet * 0.12, 0.54 - wet * 0.1, 0.38 - wet * 0.05).lerp(new THREE.Color(0.5, 0.58, 0.3), Math.min(1, p.weeds / 110)).multiplyScalar(0.94 + ((k * 7919) % 13) / 100);
       if (sown && !cut) tmpC.multiplyScalar(0.85);
+      tmpC.convertSRGBToLinear(); // soil colours above are picked in sRGB
       tiles.setColorAt(k, tmpC);
       if (sown && !cut && crop && (p.stage === 'Growing' || p.stage === 'Ready')) {
         const cx = k % 8, cz = Math.floor(k / 8), base = p.crop === 'maize' ? 2.4 : p.crop === 'cotton' ? 1.4 : p.crop === 'paddy' ? 1.0 : 0.6, hgt = 0.08 + p.growth * base;
@@ -760,7 +875,7 @@ function buildRain() {
 
 /* ------------------------------------------------------------------ per-frame environment */
 const C = (h) => new THREE.Color(h);
-const SKY = { dayTop: C(0x3f83cc), dayHor: C(0xcfe0ea), duskTop: C(0x384a7a), duskHor: C(0xf2a066), nightTop: C(0x060b18), nightHor: C(0x1a2640), rainTop: C(0x5d6a76), rainHor: C(0x9aa4ac) };
+const SKY = { dayTop: C(0x3f83cc), dayHor: C(0xcfe0ea), duskTop: C(0x384a7a), duskHor: C(0xf2a066), nightTop: C(0x060b18), nightHor: C(0x1a2640), rainTop: C(0x5d6a76), rainHor: C(0x9aa4ac), ridge: C(0x4f5a45) };
 export function updateEnvironment(dt, focus, raining, camPos) {
   const { doy } = dateOf(day()), st = sunTimes(doy), h = hourF();
   const dayF = Math.min(1, Math.max(0, (h - st.rise + 0.5) / 1.2)) * Math.min(1, Math.max(0, (st.set + 0.5 - h) / 1.2));
@@ -776,6 +891,7 @@ export function updateEnvironment(dt, focus, raining, camPos) {
   const hor = SKY.nightHor.clone().lerp(SKY.dayHor, dayF).lerp(SKY.duskHor, dusk * 0.8 * Math.max(dayF, 0.3)).lerp(SKY.rainHor, cloud * 0.6 * dayF);
   W.skyMat.uniforms.top.value.copy(top); W.skyMat.uniforms.hor.value.copy(hor); W.skyMat.uniforms.sunDir.value.set(sx, sy, -0.3); W.skyMat.uniforms.glow.value = 1 - cloud * 0.7;
   W.scene.fog.color.copy(hor);
+  if (W.ridge) { W.ridgeMat.color.copy(hor).lerp(top, 0.25).multiplyScalar(0.82 + 0.1 * dayF); W.ridge2Mat.color.copy(hor).lerp(SKY.ridge, 0.35 * (0.3 + 0.7 * dayF)).multiplyScalar(0.78 + 0.12 * dayF); W.ridge.position.set((camPos || focus).x, 0, (camPos || focus).z); W.ridge2.position.copy(W.ridge.position); }
   const cp = camPos || focus; W.sky.position.set(cp.x, 0, cp.z); W.stars.position.copy(W.sky.position);
   W.stars.material.opacity = Math.max(0, 1 - dayF * 3) * (1 - cloud);
   const t = performance.now() / 1000;

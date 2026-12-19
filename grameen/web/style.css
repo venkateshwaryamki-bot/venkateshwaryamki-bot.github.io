@@ -82,7 +82,7 @@ small{display:block;opacity:.72;font-size:.8em;font-weight:400}
 /* ---------- panels & dialogs */
 #panel,#dialog{position:fixed;inset:0;background:rgba(10,7,3,.62);display:flex;align-items:center;justify-content:center;z-index:8;animation:fade .18s}
 @keyframes fade{from{opacity:0}to{opacity:1}}
-#panel{flex-direction:column;align-items:stretch;padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));background:linear-gradient(rgba(28,21,12,.97),rgba(20,15,9,.97))}
+#panel{flex-direction:column;align-items:stretch;padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));background:linear-gradient(#1c150c,#140f09)}
 .ph{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:4px}
 .tabs{display:flex;overflow-x:auto;white-space:nowrap;scrollbar-width:none;gap:2px}
 .tabs button{padding:.45em .85em;background:transparent;border-color:transparent;box-shadow:none;border-radius:99px;font-weight:600;opacity:.8}
@@ -179,3 +179,15 @@ body.wheelpad #actions{right:calc(236px*var(--ui));bottom:10px}
 body.wheelpad #card{display:none}
 
 @media (max-height:430px){:root{font-size:12px}#menu .title h1{font-size:3.4em}.quest{font-size:.72em}#toolbar .tool{min-width:3.1em}#toolbar .tool span{font-size:1.2em}.portrait{width:58px;height:58px;font-size:32px}}
+
+/* ---------- v0.5: story choices, skills */
+.choices{display:flex;flex-wrap:wrap;gap:.35em;justify-content:flex-end;flex:1;margin-left:1em}
+.choices button{margin:0;border-radius:99px;font-weight:700;padding:.55em 1.1em}
+.grid>div.dim{opacity:.45}
+.rankcard{display:flex;gap:.8em;align-items:center;background:linear-gradient(90deg,#f6c45333,#ffffff08);border:1px solid var(--gold);border-radius:var(--r);padding:.6em .9em;margin:.4em 0 .8em}
+.rankcard .rk-ic{font-size:2.2em}.rankcard b{font-size:1.15em;color:var(--gold)}
+.skill .sk-h{display:flex;align-items:center;gap:.45em}.skill .sk-ic{font-size:1.5em}
+.skill .lv{margin-left:auto;flex:none;white-space:nowrap;background:linear-gradient(#f6c453,#d99a1c);color:#2b1d07;font-weight:800;border-radius:99px;padding:.05em .6em;font-size:.85em}
+.skill .bar.wide{width:100%;margin:.4em 0 .1em}
+.skill p{margin:.35em 0 0}
+#touch{background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(20,12,4,.28) 100%)}

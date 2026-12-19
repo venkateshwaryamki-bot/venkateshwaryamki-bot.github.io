@@ -3,6 +3,7 @@
 // Sujatha to save the family farm and its ₹3 lakh bank loan. Chapters teach the game one system at a time and end
 // with the Uttama Rythu (Best Farmer) award. Daily chores give a gentle routine on top.
 import * as G from './sim.js';
+import * as SK from './skills.js';
 
 export const CAST = {
   narrator: { name: 'Story', role: '', icon: '📜', color: '#8d6e63' },
@@ -12,6 +13,9 @@ export const CAST = {
   swapna: { name: 'Swapna madam', role: 'Agriculture Extension Officer', icon: '👩🏽‍💼', color: '#2e7d32' },
   mallesh: { name: 'Mallesh', role: 'neighbour farmer', icon: '👨🏽‍🌾', color: '#1565c0' },
   rao: { name: 'Rao garu', role: 'Grameen Bank manager', icon: '👨🏽‍💼', color: '#37474f' },
+  yadagiri: { name: 'Yadagiri', role: 'fruit trader (beram contractor)', icon: '🧔🏽', color: '#ef6c00' },
+  kiran: { name: 'Kiran', role: 'old team lead, Hitec City (on the phone)', icon: '📱', color: '#5e35b1' },
+  sathaiah: { name: 'Sathaiah', role: 'borewell driller', icon: '👷🏽', color: '#00838f' },
 };
 
 const L = (who, text) => ({ who, text });
@@ -20,7 +24,8 @@ export const CHAPTERS = [
   {
     id: 'home', title: 'Homecoming', te: 'ఇంటికి తిరిగి',
     intro: [
-      L('narrator', 'After eight years in an IT office in Hyderabad, Ravi has come home to the village near Mahabubnagar. His father Narsimha passed away last month. He left 13 acres, a leased canal field and a ₹3,00,000 loan at the Grameen Bank.'),
+      L('narrator', 'After eight years in an IT office in Hyderabad, Ravi has come home to the village near Mahabubnagar. His father Narsimha passed away last month. He left 10 acres of oil palm, 3 acres of mosambi, a canal field on lease and a ₹3,00,000 Kisan Credit Card loan at the Grameen Bank.'),
+      L('narrator', 'The bank wants the loan regularised before March. The palms were planted under the National Mission on Edible Oils and are finally bearing. Everyone in the village is watching to see whether the software engineer will last one summer.'),
       L('sujatha', 'Three generations lived on this land, Ravi. Appa wanted to see the palms bear fruit. Let us light the deepam for him first.'),
       L('ramulu', 'Chinna dora, welcome home. The palms have orange bunches and the mosambi is ripe. Come to the cattle shed. I will show you everything your father showed me.'),
     ],
@@ -36,7 +41,7 @@ export const CHAPTERS = [
   {
     id: 'market', title: 'To the Market', te: 'సంతకు',
     intro: [
-      L('mallesh', 'Ravi! Good to see you back. Cut bunches lose oil every hour. Take them to the Oil Palm Collection Centre today, or the weighbridge pays for "low-grade".'),
+      L('mallesh', 'Ravi! Good to see you back. Cut bunches lose oil every hour – the free fatty acid goes up and the mill pays less. Take them to the Oil Palm Collection Centre the same day. They weigh you on the weighbridge, grade the ripeness and pay the price the government notifies each month.'),
       L('ramulu', 'Hitch the trailer at the rack beside the garage, then back it up to the store and load. The village is east along the main road.'),
     ],
     goals: [
@@ -65,14 +70,15 @@ export const CHAPTERS = [
   },
   {
     id: 'learn', title: 'Learning the Land', te: 'భూమిని నేర్చుకోవడం',
-    intro: [L('swapna', 'Namaskaram Ravi garu. Narsimha garu was a careful farmer. Mosambi needs nitrogen and potash in splits, and oil palm is hungry for potash. Come to the Rythu Vedika, and I will tell you what this season needs.')],
+    intro: [L('swapna', 'Namaskaram Ravi garu. Narsimha garu was a careful farmer. Mosambi needs nitrogen and potash in splits, and oil palm is hungry for potash. Come to the Rythu Vedika, and I will tell you what this season needs.'),
+      L('swapna', 'And please – no more blind urea. Your Soil Health Card says potash is low and zinc is deficient. Fertilizer should follow the card, not the neighbour.')],
     goals: [
       { id: 'advice', ev: 'advice', need: 1, text: 'Ask Swapna madam for advice at the Rythu Vedika' },
       { id: 'buy', ev: 'buy_input', need: 1, text: 'Buy fertilizer or seed at the fertilizer shop' },
       { id: 'fert', ev: 'fert_tree', need: 5, text: 'Fill the fertilizer bag and feed 5 trees' },
       { id: 'milk', ev: 'milk', need: 1, text: 'Milk the buffalo (or ask Sujatha to)' },
     ],
-    outro: [L('swapna', 'Very good. Now the leased canal land. Kharif or rabi, a field ploughed on time gives double. If you have no tractor implement, the Custom Hiring Centre rents them by the day.')],
+    outro: [L('swapna', 'Very good. Now the leased canal land. Vanakalam or Yasangi, a field sown on time in the right karte gives double. If you have no tractor implement, the Custom Hiring Centre rents them by the day.')],
     reward: { items: { urea: 50 }, msg: 'Swapna madam arranged a 50 kg urea bag under the soil-health scheme.' },
   },
   {
@@ -99,13 +105,13 @@ export const CHAPTERS = [
   },
   {
     id: 'harvest', title: 'Harvest Season', te: 'పంట కాలం',
-    intro: [L('sujatha', 'When the crop is ready, every day in the field counts. Cut it with the sickle or rent the harvester, then sell at the Market Yard. Bathukamma will be sweeter this year.')],
+    intro: [L('sujatha', 'When the crop is ready, every day in the field counts. Cut it with the sickle or rent the harvester, then sell at the Market Yard. Paddy goes to the PACS centre at MSP – and fine Sanna rice gets the ₹500 bonus. Bathukamma will be sweeter this year.')],
     goals: [
       { id: 'reap', ev: 'reap', need: 20, text: 'Harvest 20 field patches' },
       { id: 'sell', ev: 'sell_crop', need: 1, text: 'Sell a field crop at the Market Yard' },
       { id: 'rev', test: S => S.stats.revenue >= 300000, text: 'Reach ₹3,00,000 in total sales', prog: S => `₹${G.fmtMoney(S.stats.revenue)}` },
     ],
-    outro: [L('rao', 'The numbers look healthy. Clear the loan, Ravi garu, and the Collector\'s office will hear about you.')],
+    outro: [L('rao', 'The numbers look healthy. Clear the loan, Ravi garu, and the Collector\'s office will hear about you. And remember: pay the interest before 31 March each year and the 3% prompt repayment incentive brings your rate down to 4%.')],
     reward: { cash: 0, msg: 'The bank offers a lower interest rate for good repayment.' },
   },
   {
@@ -121,6 +127,97 @@ export const CHAPTERS = [
       L('narrator', 'Main story complete. The farm is yours to grow: buy every machine, master the bahar, and keep the palms heavy with fruit.'),
     ],
     reward: { cash: 50000, msg: 'Uttama Rythu award: ₹50,000 and a shawl from the Collector.' },
+  },
+];
+
+/* ---------- side stories: one-off events with a choice. At most one a day, after the chapter intro. */
+const mosStanding = () => G.S.mos.filter(t => G.mosHasFruit(t));
+const standingValue = () => Math.round(mosStanding().reduce((a, t) => a + G.mosExpectedKg(t), 0) * G.priceOf('mosambi_b') * 0.72 / 100) * 100;
+const lend = (amt, ent, why) => { if (G.S.cash < amt) return false; G.ledger(-amt, ent, why); return true; };
+export const SIDE = [
+  {
+    id: 'beram', title: 'The Standing Crop', te: 'తోట బేరం',
+    when: S => S.story.ch >= 2 && mosStanding().length >= 60 && standingValue() > 40000,
+    lines: () => [
+      L('yadagiri', `Namaste Ravi garu. I buy mosambi gardens standing, like I did with your father. ${mosStanding().length} trees have fruit. I will pay ₹${G.fmtMoney(standingValue())} cash today – my labour picks, my lorry, my risk.`),
+      L('ramulu', 'Dora, his rate is low, but the money comes today and no fruit will drop in a storm. If we pick and sell at Kothapet ourselves, we earn more – if the price holds.'),
+    ],
+    choices: [
+      { label: () => `Sell the standing crop (₹${G.fmtMoney(standingValue())})`, fx: () => { const v = standingValue(); for (const t of mosStanding()) { t.fruits = 0; t.fw = 0; t.stage = 5; t.sd = 0; t.rest = 0; t.dsf = 0; } G.ledger(v, 'Mosambi', 'Standing crop sold to trader (thota beram)'); G.S.stats.revenue += v; return { who: 'yadagiri', text: 'A fair deal! My boys come tomorrow at dawn. Your money is safe with you now.' }; } },
+      { label: 'Refuse – we will pick and sell ourselves', fx: () => ({ who: 'ramulu', text: 'Good. Then we pick by the grade – big fruit in one crate, small in another. Kothapet pays for Grade A.' }) },
+    ],
+  },
+  {
+    id: 'divya', title: 'Ramulu\'s Granddaughter', te: 'దివ్య చదువు',
+    when: S => S.story.ch >= 3 && S.cash > 40000,
+    lines: () => [
+      L('ramulu', 'Dora… I have never asked your family for anything. My granddaughter Divya got a B.Sc. Agriculture seat at Jayashankar Agricultural University in Rajendranagar. The first fees are ₹15,000. I am short.'),
+      L('sujatha', 'She topped the mandal in Intermediate, Ravi. One day she will be an agriculture officer like Swapna madam.'),
+    ],
+    choices: [
+      { label: 'Give it as a gift – she is family', fx: () => { if (!lend(15000, 'Household', 'Gift: Divya\'s college fees')) return { who: 'narrator', text: 'You do not have ₹15,000 in hand right now.' }; G.S.ramLoyal = true; return { who: 'ramulu', text: 'Dora… your father\'s heart, your father\'s hands. I will work like a young man again – watch me.' }; } },
+      { label: 'Lend ₹15,000 against his wages', fx: () => { if (!lend(15000, 'Labour', 'Advance to Ramulu (fees)')) return { who: 'narrator', text: 'You do not have ₹15,000 in hand right now.' }; G.S.ramAdvance = 15000; return { who: 'ramulu', text: 'Thank you, dora. Cut it from my daily wage until it is paid. I will not forget this.' }; } },
+      { label: 'Sorry, not this month', fx: () => ({ who: 'ramulu', text: 'I understand, dora. The harvest comes first. I will ask the self-help group.' }) },
+    ],
+  },
+  {
+    id: 'kiran', title: 'Hyderabad Calling', te: 'హైదరాబాద్ పిలుపు',
+    when: S => S.story.ch >= 2 && S.stats.days >= 12,
+    lines: () => [
+      L('kiran', 'Ravi! The client is screaming and nobody knows the old payment module like you. Do a weekend sprint for us – ₹40,000. Just two days, bro. And honestly, come back. A senior role is open.'),
+      L('sujatha', 'It is your decision. But two days away now means the palm bunches wait.'),
+    ],
+    choices: [
+      { label: 'Take the weekend job (₹40,000, 2 days away)', fx: () => { G.ledger(40000, 'General', 'Freelance software work'); G.advanceMinutes(2 * 1440); G.S.player.energy = Math.max(10, G.S.player.energy - 35); return { who: 'narrator', text: 'Two long days in a Hitec City office later, Ravi is back – richer and exhausted. Some palm bunches went over-ripe while he was away.' }; } },
+      { label: 'Decline – the farm needs me now', fx: () => { G.S.player.energy = Math.min(100, G.S.player.energy + 10); return { who: 'sujatha', text: 'Appa would be proud. The palms do not wait for weekends.' }; } },
+    ],
+  },
+  {
+    id: 'soilcard', title: 'The Soil Health Card', te: 'భూసార కార్డు',
+    when: S => S.story.ch >= 4,
+    lines: () => [
+      L('swapna', 'Ravi garu, your soil test results are back. Black cotton soil, pH 8.1, organic carbon low, potash medium, zinc deficient. For mosambi: 2 bags of MOP and zinc sulphate before the next bahar.'),
+      L('swapna', 'Under the soil-health scheme the micronutrients come at 50% subsidy. Shall I write the indent?'),
+    ],
+    choices: [
+      { label: 'Follow the card (₹2,450 after subsidy)', fx: () => { if (!lend(2450, 'Mosambi', 'Soil Health Card inputs (subsidised)')) return { who: 'narrator', text: 'Not enough cash right now.' }; G.invAdd('mop', 100); G.invAdd('micro', 10); return { who: 'swapna', text: 'Indent written: 100 kg MOP and 10 kg micronutrient mix will be at your store. Feed by the card, and the fruit size will show it.' }; } },
+      { label: 'Not now', fx: () => ({ who: 'swapna', text: 'The card is in your file at the Rythu Vedika whenever you need it.' }) },
+    ],
+  },
+  {
+    id: 'borewell', title: 'The Falling Borewell', te: 'బోరు బావి',
+    when: S => S.story.ch >= 3 && (G.month() === 3 || G.month() === 4 || S.drought > 0),
+    lines: () => [
+      L('ramulu', 'Dora, the palm borewell gives half of what it gave in January. The water table drops every summer. Sathaiah the driller is here.'),
+      L('sathaiah', 'I can flush it with compressor air and take it from 300 to 450 feet. ₹45,000, and you get about 25% more water every month. Or put drip lines on the mosambi – the government pays 90% under the micro-irrigation scheme; your share is ₹18,000, and each litre goes straight to the roots.'),
+    ],
+    choices: [
+      { label: 'Deepen the oil palm borewell (₹45,000)', fx: () => { if (!lend(45000, 'Oil palm', 'Borewell flushing and deepening')) return { who: 'narrator', text: 'Not enough cash right now.' }; G.S.bwMult = Object.assign({}, G.S.bwMult, { palm: 1.25 }); return { who: 'sathaiah', text: 'Done – clean water at 410 feet. The motor will thank you.' }; } },
+      { label: 'Drip on mosambi, 90% subsidy (₹18,000)', fx: () => { if (!lend(18000, 'Mosambi', 'Drip irrigation (farmer share, 90% subsidy)')) return { who: 'narrator', text: 'Not enough cash right now.' }; G.S.bwMult = Object.assign({}, G.S.bwMult, { mos: 1.4 }); return { who: 'swapna', text: 'Drip installed and geo-tagged. The same borewell now waters the orchard as if it gave 40% more.' }; } },
+      { label: 'Manage with what we have', fx: () => ({ who: 'ramulu', text: 'Then we run the motor at night and water the weakest trees by hand.' }) },
+    ],
+  },
+  {
+    id: 'bathukamma', title: 'Bathukamma', te: 'బతుకమ్మ',
+    when: S => G.month() === 9 && G.dateOf(G.day()).d <= 20,
+    lines: () => [
+      L('sujatha', 'Ravi, Bathukamma starts! The women are stacking tangedu and gunugu flowers in the temple square. This is our first one back home. Shall we do it properly this year?'),
+    ],
+    choices: [
+      { label: 'Buy flowers and new clothes (₹3,500)', fx: () => { if (!lend(3500, 'Household', 'Bathukamma festival')) return { who: 'narrator', text: 'Not enough cash right now.' }; G.S.player.energy = 100; G.S.player.food = 100; return { who: 'sujatha', text: 'Look at it – nine layers of flowers! Your mother is singing again. (Energy and food full.)' }; } },
+      { label: 'Keep it simple this year', fx: () => ({ who: 'sujatha', text: 'Fine – I will pick tangedu from the field bunds myself. It is the bhakti that counts.' }) },
+    ],
+  },
+  {
+    id: 'pri', title: 'Before 31 March', te: 'బ్యాంకు',
+    when: S => G.month() === 2 && S.loan > 0 && (S.yrInt || 0) > (S.yrPaid || 0) && S.cash > (S.yrInt || 0),
+    lines: () => [
+      L('rao', `Ravi garu, a friendly reminder. This year's KCC interest is ₹${G.fmtMoney(G.S.yrInt || 0)}. Pay at least that before 31 March and the Centre refunds 3% – your rate becomes 4%. Miss it, and you pay the full 7%.`),
+    ],
+    choices: [
+      { label: () => `Pay the interest now (₹${G.fmtMoney(Math.max(0, (G.S.yrInt || 0) - (G.S.yrPaid || 0)))})`, fx: () => { G.repayLoan(Math.max(0, (G.S.yrInt || 0) - (G.S.yrPaid || 0))); return { who: 'rao', text: 'Received. Your account stays standard, and the incentive will be credited in April.' }; } },
+      { label: 'I will come later', fx: () => ({ who: 'rao', text: 'The bank closes the year on 31 March. Do not be late, Ravi garu.' }) },
+    ],
   },
 ];
 
@@ -162,6 +259,7 @@ export function daily() {
 }
 /** Report something the player did. */
 export function ev(name, n = 1) {
+  SK.gain(name, n);
   const s = storyState(); const ch = chapter();
   if (ch) for (const goal of ch.goals) if (goal.ev === name && !goalDone(goal, s)) {
     s.c[goal.id] = (s.c[goal.id] || 0) + n;
@@ -174,7 +272,7 @@ export function ev(name, n = 1) {
 }
 /** Called often: completes chapters, plays intros. */
 export function check() {
-  const s = storyState(), ch = chapter(); if (!ch) return;
+  const s = storyState(), ch = chapter(); if (!ch) { sideCheck(s); return; }
   if (s.introSeen < s.ch) { s.introSeen = s.ch; ui.say(ch.intro, `Chapter ${s.ch + 1} · ${ch.title}`, ch.te); return; }
   if (ch.goals.every(goal => goalDone(goal, s))) {
     const r = ch.reward || {};
@@ -183,6 +281,15 @@ export function check() {
     s.ch++; s.c = {};
     if (s.ch >= CHAPTERS.length) s.finished = true;
     ui.say([...ch.outro, L('narrator', `Chapter complete: ${ch.title}. ${r.msg || ''}`)], `Chapter ${s.ch} complete`, ch.te, true);
+    return;
   }
+  sideCheck(s);
+}
+function sideCheck(s) {
+  s.side = s.side || {};
+  if (s.sideDay === G.day() || G.hourF() < 7 || G.hourF() > 20) return;
+  const ev = SIDE.find(e => !s.side[e.id] && e.when(G.S)); if (!ev) return;
+  s.side[ev.id] = G.day(); s.sideDay = G.day();
+  ui.say(ev.lines(), ev.title, ev.te, false, ev.choices.map(c => ({ label: typeof c.label === 'function' ? c.label() : c.label, fx: c.fx })));
 }
 export const ramuluUnlocked = () => storyState().ch >= 1 || storyState().finished;

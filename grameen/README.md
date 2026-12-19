@@ -80,6 +80,25 @@ grameen/
   - **Sujatha takes tasks:** ask her to milk the buffalo and she walks to the shed and does it.
   - **Detailed characters:** faces with eyes, brows, nose, ears and lips, moustaches or beards, hair, jointed arms and legs with knees and elbows, shirt collars, buttons and pockets, sari pallu with zari border, bangles and bindi. Idle people look around.
   - **New UI:** a warm soil-and-turmeric theme with a glass HUD (clock, weather, temperature, cash, energy and food bars), speed segments, pill-shaped action buttons, a tractor dashboard, animated toasts and dialogs, and a redesigned main menu and FARM panel.
+- **v0.5:**
+  - **Visual upgrade:**
+    - Filmic (ACES) tone mapping, 2048 px soft shadows and a longer view distance.
+    - The horizon now has Deccan granite tors (stacked boulders) and two distant ridge lines that fade into the sky colour.
+    - Ground colour varies over large areas instead of repeating one tile, and field soil now looks like real earth instead of pale grey.
+    - Cattle egrets wander near the buffalo and in the fields, butterflies flutter by the house and the orchard, and a soft vignette frames the screen.
+    - **High** graphics quality adds a post-processing pass (Three.js add-ons): subtle bloom on sunlight and a warm colour grade. Medium and Low skip it to save battery.
+  - **Farmer skills (FARM ▸ Skills):**
+    - Six crafts: Orchard care, Palm harvesting, Field craft, Tractor driving, Animal care and Trade & bargaining. Ravi earns experience by doing the work and levels each one from 1 to 10.
+    - Each level makes that work faster and less tiring. Bonuses include more Grade A mosambi, more FFB weight, better crop yield, less diesel, more milk, better prices and a smaller commission.
+    - Your overall rank grows from Kotha Rythu (new farmer) to Rythu Ratna.
+  - **Village stories with choices:** sell the mosambi crop standing to a beram trader or pick it yourself; help pay Ramulu's granddaughter's agriculture college fees; take a weekend IT job in Hyderabad or stay on the farm; follow your Soil Health Card; deepen the borewell or install drip irrigation at 90% subsidy; celebrate Bathukamma; pay KCC interest before 31 March. Each choice changes cash, workers, water or energy.
+  - **Realistic farming terms and systems:**
+    - The date line shows the Telugu crop season (Vanakalam, Yasangi, Endakalam) and the current karte (rain star).
+    - Oil palm FFB is paid at a state-notified monthly price per tonne, with the oil extraction ratio (OER) shown.
+    - At the fruit market the adthi (commission agent) takes a cut and hamali (loading and weighing) is charged per quintal.
+    - Paddy is Sanna BPT-5204, sold at MSP plus the ₹500 bonus. Cotton is bought by CCI at MSP.
+    - PM-KISAN instalments arrive three times a year. The KCC loan carries the 3% prompt repayment incentive.
+    - On the 1st of each month the Rythu Vedika posts an advisory on that month's pest or crop task: psylla, canker, rhinoceros beetle, Ganoderma.
 - **Telangana touches.** The village has a Kakatiya arch, a Bathukamma temple, the Rythu Vedika, a Mission Bhagiratha tank, palmyra palms, rangoli, tiled roofs, Telugu signboards, and Rythu Bharosa payments on 15 June and 15 December.
 
 ---
