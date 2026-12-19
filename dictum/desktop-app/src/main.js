@@ -146,7 +146,7 @@ async function finish() {
     if (core.isScratch(raw)) { undo(hook, keys); flash('Undone', 'info'); return; }
 
     const s = store.settings;
-    let text = core.clean(raw, { commands: s.commands, fillers: s.fillers, dictionary: s.dictionary, whisper: true });
+    let text = core.clean(raw, { commands: s.commands, fillers: s.fillers, dictionary: s.dictionary, whisper: true, grammar: s.grammar });
     if (!text) { flash("Didn't catch that", 'info'); return; }
     let note = null;
     let polished = false;
@@ -521,7 +521,7 @@ async function smokeTest() {
     const t1 = Date.now();
     result.raw = await transcriber.transcribe(readWav(SMOKE), 'en');
     result.transcribeMs = Date.now() - t1;
-    result.text = core.clean(result.raw, { whisper: true });
+    result.text = core.clean(result.raw, { whisper: true, grammar: true });
     result.ok = !!result.text;
   } catch (e) {
     result.error = String((e && e.stack) || e);

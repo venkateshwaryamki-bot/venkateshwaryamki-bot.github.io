@@ -122,7 +122,7 @@ function insertFinal(raw) {
   raw = String(raw || '').trim();
   if (!raw) return;
   if (C.isScratch(raw)) { scratchLast(); return; }
-  const cleaned = C.clean(raw, { commands: settings.commands, fillers: settings.fillers, dictionary: settings.dictionary });
+  const cleaned = C.clean(raw, { commands: settings.commands, fillers: settings.fillers, dictionary: settings.dictionary, grammar: settings.grammar !== false });
   if (!cleaned) return;
   const s = editor.selectionStart ?? editor.value.length, e = editor.selectionEnd ?? s;
   const before = editor.value.slice(0, s);

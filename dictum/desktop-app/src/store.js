@@ -11,6 +11,7 @@ const DEFAULTS = {
   model: 'base',
   commands: true,
   fillers: true,
+  grammar: true,
   dictionary: '',
   trailingSpace: true,
   mode: 'clean',

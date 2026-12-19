@@ -1,5 +1,6 @@
 /* Dictum core: turns raw speech-to-text into clean text, and holds the AI style prompts.
-   The same rules are ported to desktop/dictum.py and the Android keyboard (Cleanup.java). */
+   The same rules are ported to desktop/dictum.py and the Android keyboard (Cleanup.java);
+   the grammar() pass is only here (used by the web app and the desktop app). */
 (function (root) {
   'use strict';
 
@@ -60,7 +61,62 @@
       .trim();
   }
 
-  /** Clean one dictated segment. opts: {commands, fillers, dictionary, whisper} */
+  // ---------- Built-in grammar fixes (offline, no AI) ----------
+  // Self-corrections: "Tuesday, no wait, Wednesday" -> "Wednesday"; "to John, no wait, to Priya" -> "to Priya".
+  const CORRECTION = /([^.!?\n]*?)[,\s]+(?:no,? wait|no,? sorry|sorry,? i mean|i mean,? no|oops|actually,? no|make that|or rather)[,.]?\s+([^,.!?\n]+)/gi;
+  const LINK_WORDS = /^(?:to|on|at|in|for|by|from|with|the|a|an|my|our|your|this|that|next|last)$/i;
+  function selfCorrect(t) {
+    return t.replace(CORRECTION, (m, before, after) => {
+      const words = before.trim().split(/\s+/).filter(Boolean);
+      const repl = after.trim().split(/\s+/);
+      if (!words.length) return m;
+      let cut = 1; // default: the replacement swaps the last word ("Tuesday" -> "Wednesday at 5")
+      const first = repl[0].toLowerCase();
+      const at = words.map((w) => w.toLowerCase()).lastIndexOf(first);
+      if (LINK_WORDS.test(first) && at >= 0 && words.length - at <= 5) cut = words.length - at;      // "to John" -> "to Priya"
+      else if (repl.length > 1 && words[words.length - 1].toLowerCase() === repl[repl.length - 1].toLowerCase()) cut = Math.min(repl.length, words.length); // "two hours" -> "three hours"
+      const kept = words.slice(0, words.length - cut).join(' ');
+      return (/^\s/.test(before) ? ' ' : '') + (kept ? kept + ' ' : '') + after;
+    });
+  }
+
+  const CONTRACTIONS = {
+    dont: "don't", doesnt: "doesn't", didnt: "didn't", cant: "can't", couldnt: "couldn't", wouldnt: "wouldn't",
+    shouldnt: "shouldn't", isnt: "isn't", arent: "aren't", wasnt: "wasn't", werent: "weren't", havent: "haven't",
+    hasnt: "hasn't", hadnt: "hadn't", im: "I'm", ive: "I've", youre: "you're", theyre: "they're", thats: "that's",
+    whats: "what's", theres: "there's", heres: "here's", lets: null, wont: null,
+  };
+  const QUESTION_START = /^(?:what|why|how|when|where|who|whom|whose|which|can|could|would|will|should|shall|do|does|did|is|are|am|was|were|have|has|had|may|might|isn't|aren't|don't|doesn't|didn't|can't|won't|wouldn't|shouldn't|couldn't)\b/i;
+  const AN_EXCEPT = /^(?:uni|use|usu|uti|eu|one|once|ubiq|uran|euro|u\b)/i;   // "a university", "a one-off"
+  const A_EXCEPT = /^(?:hour|honest|honou?r|heir)/i;                         // "an hour"
+
+  /** Light grammar pass: self-corrections, doubled words, a/an, contractions, sentence punctuation. */
+  function grammar(t) {
+    if (!t) return t;
+    t = selfCorrect(t);
+    t = t.replace(/\b(\w+)(\s+\1\b)+/gi, (m, w) => (/^(?:that|had|very|so|no|bye|ha)$/i.test(w) ? m : w));
+    t = t.replace(/\b(a|an)\s+([A-Za-z][\w'-]*)/g, (m, art, w) => {
+      const vowel = /^[aeiou]/i.test(w) ? !AN_EXCEPT.test(w) : A_EXCEPT.test(w);
+      const want = vowel ? 'an' : 'a';
+      if (art.toLowerCase() === want) return m;
+      return (art[0] === 'A' ? want[0].toUpperCase() + want.slice(1) : want) + ' ' + w;
+    });
+    t = t.replace(/\b([A-Za-z]+)\b/g, (w) => {
+      const c = CONTRACTIONS[w.toLowerCase()];
+      return c ? (w[0] === w[0].toUpperCase() ? c[0].toUpperCase() + c.slice(1) : c) : w;
+    });
+    // Sentence ends: questions get "?", and every paragraph or bullet ends with punctuation.
+    t = t.split('\n').map((line) => {
+      if (!/[A-Za-z0-9)]\s*$/.test(line) || /^\s*$/.test(line) || /^\s*•/.test(line)) return line;
+      const last = line.split(/(?<=[.!?])\s+/).pop();
+      return line.replace(/\s*$/, QUESTION_START.test(last.trim()) ? '?' : '.');
+    }).join('\n');
+    t = t.split(/(?<=[.!?])([ \t]+|\n+)/).map((sen) => (QUESTION_START.test(sen) && /\.$/.test(sen) && sen.split(' ').length > 2 ? sen.slice(0, -1) + '?' : sen)).join('');
+    t = t.replace(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|april|june|july|august|september|october|november|december)\b/gi, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
+    return tidy(t);
+  }
+
+  /** Clean one dictated segment. opts: {commands, fillers, dictionary, whisper, grammar} */
   function clean(raw, opts) {
     opts = opts || {};
     let t = ' ' + String(raw || '') + ' ';
@@ -70,7 +126,8 @@
     }
     if (opts.commands !== false) COMMANDS.forEach(([re, to]) => { t = t.replace(re, to); });
     if (opts.fillers !== false) t = t.replace(FILLERS, ' ');
-    return tidy(t);
+    t = tidy(t);
+    return opts.grammar ? grammar(t) : t;
   }
 
   /** Join a new segment onto existing text before the cursor: spacing + sentence case. */
@@ -117,6 +174,6 @@
     ].filter(Boolean).join('\n');
   }
 
-  const api = { clean, tidy, joinSegment, isScratch, parseDictionary, MODES, systemPrompt };
+  const api = { clean, grammar, tidy, joinSegment, isScratch, parseDictionary, MODES, systemPrompt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DictumCore = api;
 })(this);

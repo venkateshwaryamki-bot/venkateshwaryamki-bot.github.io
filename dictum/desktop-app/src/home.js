@@ -109,7 +109,7 @@
     fillSelect($('model'), Object.entries(S.models), s.model);
     fillSelect($('aiModel'), S.aiModels, s.aiModel);
     $('hfKey').textContent = S.handsfreeShortcut;
-    for (const id of ['commands', 'fillers', 'trailingSpace', 'alwaysPolish', 'launchAtLogin']) $(id).checked = !!s[id];
+    for (const id of ['commands', 'fillers', 'grammar', 'trailingSpace', 'alwaysPolish', 'launchAtLogin']) $(id).checked = !!s[id];
     for (const id of ['dictionary', 'custom', 'apiKey']) if (document.activeElement !== $(id)) $(id).value = s[id] || '';
     $('modelNote').textContent = S.model.status === 'loading' ? 'Loading…' : S.model.status === 'error' ? 'Not loaded. See Home.' : 'Runs on this computer and works offline.';
   }
@@ -133,7 +133,7 @@
   });
 
   for (const id of ['hotkey', 'language', 'model', 'aiModel']) $(id).addEventListener('change', (e) => update({ [id]: e.target.value }));
-  for (const id of ['commands', 'fillers', 'trailingSpace', 'alwaysPolish', 'launchAtLogin']) $(id).addEventListener('change', (e) => update({ [id]: e.target.checked }));
+  for (const id of ['commands', 'fillers', 'grammar', 'trailingSpace', 'alwaysPolish', 'launchAtLogin']) $(id).addEventListener('change', (e) => update({ [id]: e.target.checked }));
   for (const id of ['dictionary', 'custom', 'apiKey']) {
     let t = null;
     $(id).addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => update({ [id]: e.target.value.trim() }), 400); });
