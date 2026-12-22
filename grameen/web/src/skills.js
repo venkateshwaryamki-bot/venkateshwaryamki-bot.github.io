@@ -67,6 +67,6 @@ export function workFactor(skill) { if (!skill) return { t: 1, e: 1 }; const l =
 /** Overall farmer rank from the total of all levels. */
 export function rank() {
   const tot = Object.keys(SKILLS).reduce((a, k) => a + level(k), 0);
-  const R = [[6, 'Kotha Rythu', 'New farmer'], [12, 'Rythu', 'Farmer'], [20, 'Anubhava Rythu', 'Experienced farmer'], [30, 'Pedda Rythu', 'Master farmer'], [61, 'Rythu Ratna', 'Jewel of farmers']];
+  const R = [[9, 'Kotha Rythu', 'New farmer'], [15, 'Rythu', 'Farmer'], [24, 'Anubhava Rythu', 'Experienced farmer'], [40, 'Pedda Rythu', 'Master farmer'], [61, 'Rythu Ratna', 'Jewel of farmers']];
   const r = R.find(x => tot < x[0]) || R[R.length - 1]; return { total: tot, te: r[1], en: r[2] };
 }

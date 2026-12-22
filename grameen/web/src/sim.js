@@ -59,15 +59,15 @@ export const PALM = { kc: 0.95, canopy: 50, years: 8, rootL: 1500, n: 0.16, k: 0
 
 const I = (id, name, cat, unit, buy, sell, pack, desc, vol = 0.02) => ({ id, name, cat, unit, buy, sell, pack, desc, vol });
 export const ITEMS = Object.fromEntries([
-  I('mosambi_a', 'Mosambi Grade A', 'Produce', 'kg', 0, 42, 1, 'Large blemish-free fruit', 0.035),
-  I('mosambi_b', 'Mosambi Grade B', 'Produce', 'kg', 0, 30, 1, 'Medium fruit', 0.035),
-  I('mosambi_c', 'Mosambi Grade C', 'Produce', 'kg', 0, 16, 1, 'Small / juice grade', 0.035),
-  I('ffb', 'Oil Palm FFB', 'Produce', 'kg', 0, 19.5, 1, 'Fresh fruit bunches', 0.004),
-  I('ffb_low', 'Oil Palm FFB (over-ripe)', 'Produce', 'kg', 0, 15.5, 1, 'Over-ripe bunches', 0.004),
-  I('paddy', 'Paddy (Sanna, BPT-5204)', 'Produce', 'kg', 0, 28.89, 1, 'MSP ₹2,389/qtl + ₹500 Sanna bonus at the PACS centre', 0.004),
+  I('mosambi_a', 'Mosambi Grade A', 'Produce', 'kg', 0, 30, 1, 'Large blemish-free fruit', 0.035),
+  I('mosambi_b', 'Mosambi Grade B', 'Produce', 'kg', 0, 20, 1, 'Medium fruit', 0.035),
+  I('mosambi_c', 'Mosambi Grade C', 'Produce', 'kg', 0, 10, 1, 'Small / juice grade', 0.035),
+  I('ffb', 'Oil Palm FFB', 'Produce', 'kg', 0, 21.5, 1, 'Fresh fruit bunches', 0.004),
+  I('ffb_low', 'Oil Palm FFB (over-ripe)', 'Produce', 'kg', 0, 17.2, 1, 'Over-ripe bunches', 0.004),
+  I('paddy', 'Paddy (Sanna, BPT-5204)', 'Produce', 'kg', 0, 28.89, 1, 'MSP (Grade A) + ₹500/qtl Sanna bonus at the PACS centre', 0.004),
   I('maize', 'Maize', 'Produce', 'kg', 0, 24, 1, 'Grain', 0.02),
-  I('groundnut', 'Groundnut pods', 'Produce', 'kg', 0, 72, 1, 'Dry pods', 0.02),
-  I('cotton', 'Cotton (kapas)', 'Produce', 'kg', 0, 77.1, 1, 'CCI buys at MSP ₹7,710/qtl (medium staple)', 0.015),
+  I('groundnut', 'Groundnut pods', 'Produce', 'kg', 0, 72.63, 1, 'Dry pods, MSP crop', 0.02),
+  I('cotton', 'Cotton (kapas)', 'Produce', 'kg', 0, 77.1, 1, 'CCI buys at MSP (medium staple)', 0.015),
   I('tomato', 'Tomato', 'Produce', 'kg', 0, 12, 1, 'Volatile price', 0.08),
   I('milk', 'Buffalo milk', 'Produce', 'L', 0, 48, 1, 'Sold to the dairy collection centre', 0.01),
   I('urea', 'Urea (46% N)', 'Fertilizer', 'kg', 266.5 / 45, 0, 45, '45 kg bag – nitrogen'),
@@ -315,7 +315,8 @@ export function mosHarvest(t) {
 /* ------------------------------------------------------------------ oil palm */
 const DAYS_TO_RIPE = 150, OPTIMAL_RIPE = 7, ROT_DAYS = 20, LEAF_INTERVAL = 14;
 export const palmCap = p => capacity(PALM, p.age, 'black');
-export const bunchWeight = age => clamp(3 + (ageYears(age) - 2.5) * 3.8, 2.5, 24);
+// Fitted to ICAR field data from Andhra Pradesh: about 94 kg FFB per palm at year 5 and 179 kg at year 9.
+export const bunchWeight = age => clamp(3 + (ageYears(age) - 2.5) * 2.6, 2.5, 24);
 const palmWS = m => (m > 1.1 ? 0.9 : m >= 0.55 ? 1 : m / 0.55);
 export const palmBunchKg = p => p.nbw * (0.6 + 0.4 * p.health / 100);
 function palmHour(h, et0, rain) { for (const p of S.palms) p.moisture = waterBalance(p.moisture, palmCap(p), canopyArea(PALM, p.age), PALM.kc, et0, h, rain, 'black'); }
@@ -503,20 +504,27 @@ export function canalSeason() { const m = month(); return (m >= 6 && m <= 10) ||
 /* ------------------------------------------------------------------ market */
 export function priceOf(id) { return S.prices[id] || ITEMS[id].sell; }
 function seasonalFactor(id, m) {
-  if (id.startsWith('mosambi')) return [1.05, 1.1, 1.2, 1.3, 1.35, 1.15, 0.95, 0.85, 0.8, 0.85, 0.9, 1.0][m];
+  if (id.startsWith('mosambi')) return [0.85, 0.9, 1.0, 1.1, 1.3, 1.5, 1.2, 0.9, 0.8, 0.8, 0.85, 0.9][m]; // cheap at the main arrivals, dear in summer
   if (id === 'tomato') return [0.7, 0.6, 0.8, 1.2, 1.6, 1.5, 1.4, 1.1, 0.9, 0.8, 0.7, 0.7][m];
   return 1;
 }
+/** Minimum Support Prices in ₹/kg. Kharif marketing season 2025-26 until September 2026, then the 2026-27 prices
+ *  the Cabinet approved on 13 May 2026. Paddy is Grade A plus Telangana's ₹500/quintal Sanna bonus. */
+const MSP = [{ from: [2025, 9], paddy: 28.89, maize: 24, groundnut: 72.63, cotton: 77.1 }, { from: [2026, 9], paddy: 29.61, maize: 24.1, groundnut: 75.17, cotton: 82.67 }];
+export function mspNow(dd = day()) { const d = dateOf(dd), k = d.y * 12 + d.m; return MSP.filter(x => k >= x.from[0] * 12 + x.from[1]).pop() || MSP[0]; }
+/** Bathukamma: nine days from Mahalaya Amavasya. 2026 follows the Telangana calendar (10–18 October). */
+const BATHUKAMMA = { 2026: [9, 10], 2027: [8, 30], 2028: [8, 18] };
+export function bathukamma(dd = day()) { const d = dateOf(dd), s = BATHUKAMMA[d.y] || [9, 10], k = dd - dayFromDate(d.y, s[0], s[1]); return k >= 0 && k < 9 ? k + 1 : 0; }
 function marketDay() {
   const m = month();
   for (const id in ITEMS) {
-    const it = ITEMS[id]; if (!it.sell) continue;
+    const it = ITEMS[id]; if (!it.sell) continue; const base = mspNow()[id] ?? it.sell;
     S.pmul[id] = clamp((S.pmul[id] || 1) * (1 + R.gauss(0, it.vol)) * 0.97 + 0.03, 0.6, 1.6);
-    S.prices[id] = +(it.sell * seasonalFactor(id, m) * S.pmul[id]).toFixed(2);
+    S.prices[id] = +(base * seasonalFactor(id, m) * S.pmul[id]).toFixed(2);
   }
   // Oil palm FFB is not auctioned: the state fixes a price each month from the CPO/PKO import price and the oil extraction ratio (OER).
   if (!S.ffbNotice || S.ffbNotice.m !== m) {
-    const prev = S.ffbNotice ? S.ffbNotice.t : 19500, t = Math.round(clamp(prev * (1 + R.gauss(0, 0.035)), 16500, 22500) / 10) * 10, oer = +(R.range(18.6, 19.6)).toFixed(1);
+    const prev = S.ffbNotice ? S.ffbNotice.t : 21500, t = Math.round(clamp(prev + (22800 - prev) * 0.15 + prev * R.gauss(0, 0.025), 18500, 25500) / 10) * 10, oer = +(R.range(18.3, 19.1)).toFixed(1);
     S.ffbNotice = { m, t, oer };
     journal(`Oil palm price for ${MONTHS[m]} notified: ₹${fmtMoney(t)} per tonne of FFB (OER ${oer}%). Over-ripe and under-ripe bunches are paid less.`, 1);
   }
@@ -605,22 +613,24 @@ function labourDay() { // runs at 5 PM
 
 /* ------------------------------------------------------------------ events & economy */
 function eventsDay() {
-  const m = month();
+  const m = month(), d0 = dateOf(day());
   if (S.drought > 0) S.drought--;
   if ((m === 2 || m === 3) && R.chance(0.004)) { S.drought = 30; journal('Weather office: a dry spell is expected for the next month. Borewell yields will fall.', 2); }
   if (R.chance(0.02)) { S.powerCut = R.int(3, 9); journal(`Transformer trip – no power for about ${S.powerCut} hours. Pumps cannot run.`, 2); }
   if (!S.pumps.palm.broken && R.chance(0.002)) { S.pumps.palm.broken = true; journal('The oil palm borewell pump has failed. Repair it at the pump house (₹6,500).', 3); }
+  if (d0.y === 2026 && d0.m === 9 && d0.d === 1) journal('New MSP season: paddy (Grade A) ₹2,461, maize ₹2,410, groundnut ₹7,517, cotton ₹8,267 a quintal.', 1);
   if (R.chance(0.003)) { const id = R.chance(0.5) ? 'mosambi_a' : 'tomato'; S.pmul[id] = (S.pmul[id] || 1) * 1.3; journal(`Market news: ${ITEMS[id].name} prices jump after short arrivals.`, 1); }
   const d = dateOf(day());
-  if (d.d === 15 && (d.m === 5 || d.m === 11)) { const amt = 6000 * 13; ledger(amt, 'General', `Rythu Bharosa ${d.m === 5 ? 'Vanakalam' : 'Yasangi'} support (13 acres)`); journal(`Rythu Bharosa: ₹${fmtMoney(amt)} investment support credited by the Telangana government.`, 1); }
+  if ((d.d === 5 && d.m === 6) || (d.d === 25 && d.m === 2)) { const amt = 6000 * 13; ledger(amt, 'General', `Rythu Bharosa ${d.m === 6 ? 'Vanakalam' : 'Yasangi'} support (13 acres)`); journal(`Rythu Bharosa: ₹${fmtMoney(amt)} investment support credited by the Telangana government.`, 1); }
   if (d.d === 2 && (d.m === 3 || d.m === 7 || d.m === 11)) { ledger(2000, 'General', 'PM-KISAN instalment'); journal('PM-KISAN: ₹2,000 instalment credited to your bank account.', 1); }
   if (d.d === 1 && ADVISORY[d.m]) journal(`Rythu Vedika advisory: ${ADVISORY[d.m]}`, 0);
   spoilage(); jobsDay();
   if (d.d === 1) {
+    // Prompt Repayment Incentive: repay at least the year's interest and the Centre refunds 3 of the 7 points.
+    // Settled before the 1 April entry, so what the bank asked for in March is exactly what counts.
+    if (d.m === 3) { const yi = S.yrInt || 0, paid = S.yrPaid || 0; if (yi > 0 && paid >= yi) { const pri = yi * 3 / 7; S.loan = Math.max(0, S.loan - pri); journal(`KCC Prompt Repayment Incentive: ₹${fmtMoney(pri)} interest waived – your effective rate was 4%.`, 1); } else if (yi > 0) journal('KCC: you repaid less than the year\'s interest, so you lost the 3% prompt repayment incentive. Repay on time next year.', 2); S.yrInt = 0; S.yrPaid = 0; }
     const interest = (S.loan * ECON.loanRate) / 12;
     if (S.loan > 0) { S.loan += interest; S.yrInt = (S.yrInt || 0) + interest; journal(`Bank: ₹${fmtMoney(interest)} interest added to your KCC loan (7% a year).`, 0); }
-    // Prompt Repayment Incentive: repay at least the year's interest and the Centre refunds 3 of the 7 points.
-    if (d.m === 3) { const yi = S.yrInt || 0, paid = S.yrPaid || 0; if (yi > 0 && paid >= yi) { const pri = yi * 3 / 7; S.loan = Math.max(0, S.loan - pri); journal(`KCC Prompt Repayment Incentive: ₹${fmtMoney(pri)} interest waived – your effective rate was 4%.`, 1); } else if (yi > 0) journal('KCC: you repaid less than the year\'s interest, so you lost the 3% prompt repayment incentive. Repay on time next year.', 2); S.yrInt = 0; S.yrPaid = 0; }
     if (d.m === 0 || d.m === 6) { const rent = ECON.leaseRentPerAcre * 6 / 2; ledger(-rent, 'Leased land', 'Half-yearly lease rent (6 acres)'); journal(`Paid ₹${fmtMoney(rent)} half-yearly rent for the leased land.`, 1); }
   }
 }

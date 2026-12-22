@@ -145,6 +145,12 @@ export const sfx = {
   click() { if (!ctx) return; tone(900, 700, 0.04, 0.08, 'triangle'); },
   sow() { if (!ctx) return; for (let i = 0; i < 5; i++) burst(4000, 2, 0.05, 0.06, 'bandpass', ctx.currentTime + i * 0.06); },
   switch() { if (!ctx) return; tone(300, 280, 0.05, 0.3, 'square'); burst(2000, 1, 0.05, 0.2); },
+  pop() { if (!ctx) return; tone(420, 900, 0.09, 0.14, 'sine'); },
+  hop() { if (!ctx) return; tone(260, 620, 0.16, 0.12, 'sine'); },
+  win() { if (!ctx) return; [0, 4, 7, 12].forEach((n, i) => tone(523 * 2 ** (n / 12), 523 * 2 ** (n / 12), 0.22, 0.1, 'triangle', ctx.currentTime + i * 0.085)); },
+  talk() { if (!ctx) return; const f = 190 + Math.random() * 120; tone(f, f * 0.9, 0.05, 0.03, 'triangle'); },
+  squirt() { if (!ctx) return; burst(2600, 1.2, 0.16, 0.12, 'highpass'); },
+  bark() { if (!ctx) return; for (const d of [0, 0.22]) { tone(420, 180, 0.11, 0.22, 'sawtooth', ctx.currentTime + d); burst(900, 1, 0.08, 0.12, 'bandpass', ctx.currentTime + d); } },
   bad() { if (!ctx) return; tone(300, 180, 0.25, 0.15, 'sawtooth'); },
   moo() { if (!ctx) return; const t = ctx.currentTime; const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(120, t); o.frequency.linearRampToValueAtTime(150, t + 0.4); o.frequency.linearRampToValueAtTime(100, t + 1.2); f.type = 'lowpass'; f.frequency.value = 600; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.12, t + 0.2); g.gain.linearRampToValueAtTime(0, t + 1.3); o.connect(f); f.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 1.4); },
 };

@@ -649,11 +649,11 @@ function mosambiCanopyGeo() {
 }
 function buildMosambi() {
   const n = S.mos.length;
-  W.mosCanopy = new THREE.InstancedMesh(mosambiCanopyGeo(), mat(0xffffff, { map: TEX.leaf }), n);
+  W.mosCanopy = new THREE.InstancedMesh(mosambiCanopyGeo(), seeThrough(new THREE.MeshLambertMaterial({ map: TEX.leaf, side: THREE.DoubleSide })), n);
   const tg = mergeGeometries([new THREE.CylinderGeometry(0.08, 0.13, 1, 6).translate(0, 0.5, 0), new THREE.CylinderGeometry(0.04, 0.07, 0.8, 5).rotateZ(0.6).translate(0.22, 1.1, 0), new THREE.CylinderGeometry(0.04, 0.07, 0.8, 5).rotateZ(-0.6).translate(-0.22, 1.1, 0)]);
   W.mosTrunk = new THREE.InstancedMesh(tg, mat(0x6d4c33), n);
   W.mosBasin = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14), mat(0xffffff), n);
-  W.mosFruit = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.11, 1), mat(0xffffff), n * FRUIT_PER_TREE);
+  W.mosFruit = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.11, 1), seeThrough(new THREE.MeshLambertMaterial({ color: 0xffffff })), n * FRUIT_PER_TREE);
   W.mosFlower = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.07, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), n * 10);
   add(W.mosCanopy, W.scene, SH > 0); add(W.mosTrunk, W.scene, SH > 1); W.scene.add(W.mosBasin, W.mosFruit, W.mosFlower); W.mosBasin.receiveShadow = !!SH;
   updateMosambi(true);
@@ -850,7 +850,7 @@ function buildTractor() {
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r * 0.5, w + 0.02, 10), mat(0xfdd835)); hub.rotation.z = Math.PI / 2; hub.position.copy(m.position); add(hub, par); return m;
   };
   t.userData.wheels = [wh(0.85, 0.5, -0.95, -1.0), wh(0.85, 0.5, 0.95, -1.0), wh(0.45, 0.3, -0.72, 1.4), wh(0.45, 0.3, 0.72, 1.4)];
-  const driver = makePerson({ shirt: 0xf5f5f5 }); driver.position.set(0, 1.1, -1.1); driver.userData.legs.forEach(l => (l.rotation.x = -1.4)); driver.visible = false; t.add(driver); t.userData.driver = driver;
+  const driver = makePerson({ shirt: 0xf5f5f5 }); driver.position.set(0, 1.1, -1.1); driver.visible = false; t.add(driver); t.userData.driver = driver;
   t.userData.impl = {}; for (const id of ['cultivator', 'rotavator', 'seeddrill', 'sprayer', 'trailer']) { const m = implementModel(id); m.position.set(0, 0, id === 'trailer' ? -4.2 : -2.5); m.visible = false; t.add(m); t.userData.impl[id] = m; }
   const hv = implementModel('harvester'); hv.position.set(0, 0, 2.6); hv.visible = false; t.add(hv); t.userData.impl.harvester = hv;
   W.tractor = t; W.scene.add(t);

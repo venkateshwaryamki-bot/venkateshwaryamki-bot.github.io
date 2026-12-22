@@ -51,6 +51,18 @@ grameen/
 - Rebuild: `cd grameen/android && KS_PASS=... ./build.sh`. This runs `web/build.sh` (esbuild + three) and then aapt/javac/d8/zipalign/apksigner, without Gradle.
 - Play in a browser: open `web/dist/index.html`.
 
+### New in v0.6
+- **Play as a child.** Choose Ravi, or a small boy or girl. Child mode shows one goal at a time, short words and big buttons, and the player never collapses from tiredness. Nanna does the sharp, chemical, electrical and driving jobs while the child guides him.
+- **Hands-on work.** Four mini-games replace the progress bar: tap ripe fruit, swing on green, hold to pour, and left-right rhythm. Three stars save time and energy. Settings > Play switches back to automatic work.
+- **Animation.** Characters now have working elbows, knees, spine and ankles, with blended walking, running and tool strokes. (Before v0.6 the limbs moved only at the shoulder and hip, although this file said otherwise.) Soil, leaves, water, straw, falling bunches, camera follow and light camera shake respond to each stroke.
+- **Raju the dog, a jump button and 16 stickers.** Yellow arrows lead to the next job and can be switched off.
+- **Easier entry.** Three-step new-farm setup with a live character, plus and minus buttons for buying and hiring, a loan slider that shows the interest, and an itemised sale bill.
+- **Accuracy.** Support prices for 2025-26 and 2026-27, oil palm price range, yield by palm age, mosambi seasons, Bathukamma 2026 dates and Rythu Bharosa timing were revised. The KCC prompt-repayment refund now counts payments made up to 31 March; before this fix it was never given.
+
+**Estimates, not verified facts:** the opening oil palm price (January 2026), commission and hamali rates, drip subsidy, PM-KISAN dates, and Bathukamma dates for 2027 and 2028. Rythu Bharosa is paid on all 13 owned acres; reports on an acre limit conflict.
+
+**Checked in a desktop browser only.** Speed and touch feel on a real phone have not been measured.
+
 ### What you can do in v0.2
 - **Work with your own hands.** The bottom bar holds your tools: hands, hoe, sickle, water can, palm harvesting pole, fertilizer bag and seed bag. A knapsack sprayer can be bought at the fertilizer shop. Pick a tool, walk to a tree or a field patch and press the green button. You see yourself doing the work while a progress bar fills; move the joystick to stop.
   - **Trees:** pick mosambi, cut palm bunches with the pole, pour water, weed the basin, fertilize, spray.
@@ -99,7 +111,7 @@ grameen/
     - Paddy is Sanna BPT-5204, sold at MSP plus the ₹500 bonus. Cotton is bought by CCI at MSP.
     - PM-KISAN instalments arrive three times a year. The KCC loan carries the 3% prompt repayment incentive.
     - On the 1st of each month the Rythu Vedika posts an advisory on that month's pest or crop task: psylla, canker, rhinoceros beetle, Ganoderma.
-- **Telangana touches.** The village has a Kakatiya arch, a Bathukamma temple, the Rythu Vedika, a Mission Bhagiratha tank, palmyra palms, rangoli, tiled roofs, Telugu signboards, and Rythu Bharosa payments on 15 June and 15 December.
+- **Telangana touches.** The village has a Kakatiya arch, a Bathukamma temple, the Rythu Vedika, a Mission Bhagiratha tank, palmyra palms, rangoli, tiled roofs, Telugu signboards, and Rythu Bharosa payments each season.
 
 ---
 

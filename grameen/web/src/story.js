@@ -27,7 +27,7 @@ export const CHAPTERS = [
       L('narrator', 'After eight years in an IT office in Hyderabad, Ravi has come home to the village near Mahabubnagar. His father Narsimha passed away last month. He left 10 acres of oil palm, 3 acres of mosambi, a canal field on lease and a ₹3,00,000 Kisan Credit Card loan at the Grameen Bank.'),
       L('narrator', 'The bank wants the loan regularised before March. The palms were planted under the National Mission on Edible Oils and are finally bearing. Everyone in the village is watching to see whether the software engineer will last one summer.'),
       L('sujatha', 'Three generations lived on this land, Ravi. Appa wanted to see the palms bear fruit. Let us light the deepam for him first.'),
-      L('ramulu', 'Chinna dora, welcome home. The palms have orange bunches and the mosambi is ripe. Come to the cattle shed. I will show you everything your father showed me.'),
+      L('ramulu', 'Chinna babu, welcome home. The palms have orange bunches and the mosambi is ripe. Come to the cattle shed. I will show you everything your father showed me.'),
     ],
     goals: [
       { id: 'pooja', ev: 'pooja', need: 1, text: 'Light the deepam in the pooja room' },
@@ -35,7 +35,7 @@ export const CHAPTERS = [
       { id: 'mos', ev: 'pick_mos', need: 3, text: 'Pick fruit from 3 ripe mosambi trees' },
       { id: 'ffb', ev: 'cut_ffb', need: 5, text: 'Cut 5 ripe palm bunches with the pole' },
     ],
-    outro: [L('ramulu', 'Your hands remember, dora! Your father would be smiling. From now on you can give me a job every morning. Just find me at the shed.')],
+    outro: [L('ramulu', 'Your hands remember, babu! Your father would be smiling. From now on you can give me a job every morning. Just find me at the shed.')],
     reward: { msg: 'Ramulu now takes daily jobs from you.' },
   },
   {
@@ -57,7 +57,7 @@ export const CHAPTERS = [
     id: 'water', title: 'Water is Life', te: 'నీరే ప్రాణం',
     intro: [
       L('ramulu', 'In this black soil a palm drinks 200 litres a day in summer. Your father ran the motors at dawn, when the power comes. Start the pump at the pump house and open the valve wheels in the field. Green means open.'),
-      L('ramulu', 'Some trees at the edge never get enough. Carry water to them in the can. And dora, give me a job. Old hands are no good idle.'),
+      L('ramulu', 'Some trees at the edge never get enough. Carry water to them in the can. And babu, give me a job. Old hands are no good idle.'),
     ],
     goals: [
       { id: 'pump', ev: 'pump_on', need: 1, text: 'Start a borewell pump at a pump house' },
@@ -71,7 +71,7 @@ export const CHAPTERS = [
   {
     id: 'learn', title: 'Learning the Land', te: 'భూమిని నేర్చుకోవడం',
     intro: [L('swapna', 'Namaskaram Ravi garu. Narsimha garu was a careful farmer. Mosambi needs nitrogen and potash in splits, and oil palm is hungry for potash. Come to the Rythu Vedika, and I will tell you what this season needs.'),
-      L('swapna', 'And please – no more blind urea. Your Soil Health Card says potash is low and zinc is deficient. Fertilizer should follow the card, not the neighbour.')],
+      L('swapna', 'And please – no more blind urea. Your last Soil Health Card says organic carbon is low and zinc is deficient. Fertilizer should follow the card, not the neighbour.')],
     goals: [
       { id: 'advice', ev: 'advice', need: 1, text: 'Ask Swapna madam for advice at the Rythu Vedika' },
       { id: 'buy', ev: 'buy_input', need: 1, text: 'Buy fertilizer or seed at the fertilizer shop' },
@@ -130,6 +130,31 @@ export const CHAPTERS = [
   },
 ];
 
+/* ---------- playing as a child: Ravi and Sujatha's little one. Same farm, short words. */
+export const isKid = () => !!(G.S.who && G.S.who !== 'ravi');
+const KID = {
+  home: { in: [['sujatha', 'Good morning, {n}! This is Thatha\'s farm. Now it is our farm!'], ['ravi', 'Follow the yellow arrows on the ground. They always show you what is next!']], out: 'Shabash, {n}! You picked fruit like a real farmer!',
+    goals: { pooja: 'Light the lamp with Amma', ramulu: 'Say hello to Ramulu thatha', mos: 'Pick juicy mosambi', ffb: 'Help Nanna cut palm fruit' } },
+  market: { in: [['ravi', 'Let us sell our fruit in the village! I will drive, and you tell me where to go.']], out: 'We sold our fruit! Count the money with me!',
+    goals: { load: 'Load the trailer with Nanna', ffb: 'Sell the palm fruit', mos: 'Sell the mosambi', chai: 'Stop at the tea stall' } },
+  water: { in: [['ramulu', 'Trees get thirsty, just like you! Shall we give them a drink?']], out: 'Look, the leaves are dancing! The trees say thank you.',
+    goals: { pump: 'Nanna starts the motor', valve: 'Turn the water wheel', water: 'Water the thirsty trees', assign: 'Give Ramulu thatha a job' } },
+  learn: { in: [['swapna', 'Hello, {n}! Plants eat food from the soil. Come and learn with me!']], out: 'You know so much about plants now!',
+    goals: { advice: 'Visit Swapna madam', buy: 'Buy plant food', fert: 'Feed the trees', milk: 'Milk the buffalo' } },
+  ground: { in: [['ramulu', 'Seeds sleep in soft soil. Let us make them a bed!']], out: 'So many seeds! Soon they will wake up and grow.',
+    goals: { dig: 'Dig soft beds', rent: 'Get a plough', plough: 'Plough with Nanna', sow: 'Throw the seeds' } },
+  help: { in: [['mallesh', 'My tractor is sick, {n}! Can you and Nanna help me?']], out: 'Helping friends is the best job of all.',
+    goals: { take: 'Say yes to a job', done: 'Finish the job' } },
+  harvest: { in: [['sujatha', 'The crop is golden! It is harvest time!']], out: 'That is our food, {n}. We grew it!',
+    goals: { reap: 'Harvest with Nanna', sell: 'Sell the crop', rev: 'Fill the big money pot' } },
+  free: { in: [['ravi', 'We borrowed money from the bank. Let us give it all back!']], out: 'Every rupee is paid back. This farm is yours too, {n}!',
+    goals: { loan: 'Pay back the bank', save: 'Save lots of coins' } },
+};
+const nm = t => t.replace(/\{n\}/g, G.S.kidName || 'Chinnu');
+export function introOf(ch) { const k = isKid() && KID[ch.id]; return k ? k.in.map(([w, t]) => L(w, nm(t))) : ch.intro; }
+export function goalText(goal, ch = chapter()) { const k = isKid() && ch && KID[ch.id]; return (k && k.goals[goal.id]) || goal.text; }
+export function castOf(who) { const c = CAST[who] || CAST.narrator; if (!isKid()) return c; return { ...c, name: { ravi: 'Nanna', sujatha: 'Amma', ramulu: 'Ramulu thatha', mallesh: 'Mallesh mama' }[who] || c.name, role: { ravi: 'your father', sujatha: 'your mother' }[who] ?? '' }; }
+
 /* ---------- side stories: one-off events with a choice. At most one a day, after the chapter intro. */
 const mosStanding = () => G.S.mos.filter(t => G.mosHasFruit(t));
 const standingValue = () => Math.round(mosStanding().reduce((a, t) => a + G.mosExpectedKg(t), 0) * G.priceOf('mosambi_b') * 0.72 / 100) * 100;
@@ -140,24 +165,24 @@ export const SIDE = [
     when: S => S.story.ch >= 2 && mosStanding().length >= 60 && standingValue() > 40000,
     lines: () => [
       L('yadagiri', `Namaste Ravi garu. I buy mosambi gardens standing, like I did with your father. ${mosStanding().length} trees have fruit. I will pay ₹${G.fmtMoney(standingValue())} cash today – my labour picks, my lorry, my risk.`),
-      L('ramulu', 'Dora, his rate is low, but the money comes today and no fruit will drop in a storm. If we pick and sell at Kothapet ourselves, we earn more – if the price holds.'),
+      L('ramulu', 'Babu, his rate is low, but the money comes today and no fruit will drop in a storm. If we pick and sell at the Batasingaram fruit market ourselves, we earn more – if the price holds.'),
     ],
     choices: [
       { label: () => `Sell the standing crop (₹${G.fmtMoney(standingValue())})`, fx: () => { const v = standingValue(); for (const t of mosStanding()) { t.fruits = 0; t.fw = 0; t.stage = 5; t.sd = 0; t.rest = 0; t.dsf = 0; } G.ledger(v, 'Mosambi', 'Standing crop sold to trader (thota beram)'); G.S.stats.revenue += v; return { who: 'yadagiri', text: 'A fair deal! My boys come tomorrow at dawn. Your money is safe with you now.' }; } },
-      { label: 'Refuse – we will pick and sell ourselves', fx: () => ({ who: 'ramulu', text: 'Good. Then we pick by the grade – big fruit in one crate, small in another. Kothapet pays for Grade A.' }) },
+      { label: 'Refuse – we will pick and sell ourselves', fx: () => ({ who: 'ramulu', text: 'Good. Then we pick by the grade – big fruit in one crate, small in another. Batasingaram pays for Grade A.' }) },
     ],
   },
   {
     id: 'divya', title: 'Ramulu\'s Granddaughter', te: 'దివ్య చదువు',
     when: S => S.story.ch >= 3 && S.cash > 40000,
     lines: () => [
-      L('ramulu', 'Dora… I have never asked your family for anything. My granddaughter Divya got a B.Sc. Agriculture seat at Jayashankar Agricultural University in Rajendranagar. The first fees are ₹15,000. I am short.'),
+      L('ramulu', 'Babu… I have never asked your family for anything. My granddaughter Divya got a B.Sc. Agriculture seat at Jayashankar Agricultural University in Rajendranagar. The first fees are ₹15,000. I am short.'),
       L('sujatha', 'She topped the mandal in Intermediate, Ravi. One day she will be an agriculture officer like Swapna madam.'),
     ],
     choices: [
-      { label: 'Give it as a gift – she is family', fx: () => { if (!lend(15000, 'Household', 'Gift: Divya\'s college fees')) return { who: 'narrator', text: 'You do not have ₹15,000 in hand right now.' }; G.S.ramLoyal = true; return { who: 'ramulu', text: 'Dora… your father\'s heart, your father\'s hands. I will work like a young man again – watch me.' }; } },
-      { label: 'Lend ₹15,000 against his wages', fx: () => { if (!lend(15000, 'Labour', 'Advance to Ramulu (fees)')) return { who: 'narrator', text: 'You do not have ₹15,000 in hand right now.' }; G.S.ramAdvance = 15000; return { who: 'ramulu', text: 'Thank you, dora. Cut it from my daily wage until it is paid. I will not forget this.' }; } },
-      { label: 'Sorry, not this month', fx: () => ({ who: 'ramulu', text: 'I understand, dora. The harvest comes first. I will ask the self-help group.' }) },
+      { label: 'Give it as a gift – she is family', fx: () => { if (!lend(15000, 'Household', 'Gift: Divya\'s college fees')) return { who: 'narrator', text: 'You do not have ₹15,000 in hand right now.' }; G.S.ramLoyal = true; return { who: 'ramulu', text: 'Babu… your father\'s heart, your father\'s hands. I will work like a young man again – watch me.' }; } },
+      { label: 'Lend ₹15,000 against his wages', fx: () => { if (!lend(15000, 'Labour', 'Advance to Ramulu (fees)')) return { who: 'narrator', text: 'You do not have ₹15,000 in hand right now.' }; G.S.ramAdvance = 15000; return { who: 'ramulu', text: 'Thank you, babu. Cut it from my daily wage until it is paid. I will not forget this.' }; } },
+      { label: 'Sorry, not this month', fx: () => ({ who: 'ramulu', text: 'I understand, babu. The harvest comes first. I will ask the self-help group.' }) },
     ],
   },
   {
@@ -176,7 +201,7 @@ export const SIDE = [
     id: 'soilcard', title: 'The Soil Health Card', te: 'భూసార కార్డు',
     when: S => S.story.ch >= 4,
     lines: () => [
-      L('swapna', 'Ravi garu, your soil test results are back. Black cotton soil, pH 8.1, organic carbon low, potash medium, zinc deficient. For mosambi: 2 bags of MOP and zinc sulphate before the next bahar.'),
+      L('swapna', 'Ravi garu, your soil test results are back. Red chalka soil under the mosambi, pH 7.6, organic carbon low, potash medium, zinc deficient. A bearing orchard still takes out a lot of potash, so: 2 bags of MOP and zinc sulphate before the next bahar.'),
       L('swapna', 'Under the soil-health scheme the micronutrients come at 50% subsidy. Shall I write the indent?'),
     ],
     choices: [
@@ -188,7 +213,7 @@ export const SIDE = [
     id: 'borewell', title: 'The Falling Borewell', te: 'బోరు బావి',
     when: S => S.story.ch >= 3 && (G.month() === 3 || G.month() === 4 || S.drought > 0),
     lines: () => [
-      L('ramulu', 'Dora, the palm borewell gives half of what it gave in January. The water table drops every summer. Sathaiah the driller is here.'),
+      L('ramulu', 'Babu, the palm borewell gives half of what it gave in January. The water table drops every summer. Sathaiah the driller is here.'),
       L('sathaiah', 'I can flush it with compressor air and take it from 300 to 450 feet. ₹45,000, and you get about 25% more water every month. Or put drip lines on the mosambi – the government pays 90% under the micro-irrigation scheme; your share is ₹18,000, and each litre goes straight to the roots.'),
     ],
     choices: [
@@ -199,7 +224,7 @@ export const SIDE = [
   },
   {
     id: 'bathukamma', title: 'Bathukamma', te: 'బతుకమ్మ',
-    when: S => G.month() === 9 && G.dateOf(G.day()).d <= 20,
+    when: () => G.bathukamma() > 0, kid: true,
     lines: () => [
       L('sujatha', 'Ravi, Bathukamma starts! The women are stacking tangedu and gunugu flowers in the temple square. This is our first one back home. Shall we do it properly this year?'),
     ],
@@ -233,8 +258,8 @@ const DAILY = [
   { id: 'mos', ev: 'pick_mos', need: 2, text: 'Pick 2 mosambi trees' },
 ];
 
-let ui = { say: () => {}, toast: () => {}, changed: () => {} };
-export function initStory(callbacks) { ui = callbacks; }
+let ui = { say: () => {}, toast: () => {}, changed: () => {}, event: () => {} };
+export function initStory(callbacks) { Object.assign(ui, callbacks); }
 export function storyState() {
   const S = G.S;
   if (!S.story) S.story = { ch: 0, c: {}, introSeen: -1, finished: false, daily: null };
@@ -258,29 +283,30 @@ export function daily() {
   return s.daily;
 }
 /** Report something the player did. */
-export function ev(name, n = 1) {
-  SK.gain(name, n);
+export function ev(name, n = 1, byPlayer = true) {
+  if (byPlayer) SK.gain(name, n);
+  ui.event(name, n, byPlayer);
   const s = storyState(); const ch = chapter();
   if (ch) for (const goal of ch.goals) if (goal.ev === name && !goalDone(goal, s)) {
     s.c[goal.id] = (s.c[goal.id] || 0) + n;
-    if (goalDone(goal, s)) { ui.toast(`✔ ${goal.text}`, 1); }
+    if (goalDone(goal, s)) { ui.toast(`✔ ${goalText(goal, ch)}`, 1); ui.event('goal', 1, true); }
   }
   const dl = daily();
   for (const t of dl.list) if (t.ev === name && t.n < t.need) { t.n = Math.min(t.need, t.n + n); if (t.n >= t.need) ui.toast(`✔ Chore done: ${t.text}`, 1); }
-  if (!dl.claimed && dl.list.every(t => t.n >= t.need)) { dl.claimed = true; G.S.player.energy = Math.min(100, G.S.player.energy + 15); G.ledger(1000, 'General', 'Daily chores bonus'); ui.toast('All of today\'s chores done! Sujatha is proud: +15 energy, ₹1,000 saved from the household budget.', 1); }
+  if (!dl.claimed && dl.list.every(t => t.n >= t.need)) { dl.claimed = true; G.S.player.energy = Math.min(100, G.S.player.energy + 15); G.ledger(1000, 'General', 'Daily chores bonus'); ui.toast(isKid() ? 'All of today\'s jobs done! Amma is so proud of you!' : 'All of today\'s chores done! Sujatha is proud: +15 energy, ₹1,000 saved from the household budget.', 1); ui.event('chores', 1, true); }
   check(); ui.changed();
 }
 /** Called often: completes chapters, plays intros. */
 export function check() {
   const s = storyState(), ch = chapter(); if (!ch) { sideCheck(s); return; }
-  if (s.introSeen < s.ch) { s.introSeen = s.ch; ui.say(ch.intro, `Chapter ${s.ch + 1} · ${ch.title}`, ch.te); return; }
+  if (s.introSeen < s.ch) { s.introSeen = s.ch; ui.say(introOf(ch), `Chapter ${s.ch + 1} · ${ch.title}`, ch.te); return; }
   if (ch.goals.every(goal => goalDone(goal, s))) {
     const r = ch.reward || {};
     if (r.cash) G.ledger(r.cash, 'General', `Story reward: ${ch.title}`);
     if (r.items) for (const [id, q] of Object.entries(r.items)) G.invAdd(id, q);
     s.ch++; s.c = {};
     if (s.ch >= CHAPTERS.length) s.finished = true;
-    ui.say([...ch.outro, L('narrator', `Chapter complete: ${ch.title}. ${r.msg || ''}`)], `Chapter ${s.ch} complete`, ch.te, true);
+    ui.say(isKid() ? [L('ravi', nm((KID[ch.id] || {}).out || 'Shabash!'))] : [...ch.outro, L('narrator', `Chapter complete: ${ch.title}. ${r.msg || ''}`)], `Chapter ${s.ch} complete`, ch.te, true);
     return;
   }
   sideCheck(s);
@@ -288,7 +314,7 @@ export function check() {
 function sideCheck(s) {
   s.side = s.side || {};
   if (s.sideDay === G.day() || G.hourF() < 7 || G.hourF() > 20) return;
-  const ev = SIDE.find(e => !s.side[e.id] && e.when(G.S)); if (!ev) return;
+  const ev = SIDE.find(e => !s.side[e.id] && (!isKid() || e.kid) && e.when(G.S)); if (!ev) return;
   s.side[ev.id] = G.day(); s.sideDay = G.day();
   ui.say(ev.lines(), ev.title, ev.te, false, ev.choices.map(c => ({ label: typeof c.label === 'function' ? c.label() : c.label, fx: c.fx })));
 }
