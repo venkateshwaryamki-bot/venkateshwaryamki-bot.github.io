@@ -66,7 +66,7 @@ async function transcribe(samples, language) {
     ...(long ? { chunk_length_s: 30, stride_length_s: 5 } : {}),
   });
   const text = (Array.isArray(out) ? out.map((o) => o.text).join(' ') : out.text).replace(NOISE_TAGS, ' ').replace(/\s+/g, ' ').trim();
-  if (PHANTOMS.test(text) && samples.length < 16000 * 2.5) return '';
+  if (PHANTOMS.test(text) && samples.length < 16000 * 2.5 && rms(samples) < 0.01) return '';
   return text;
 }
 

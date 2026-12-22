@@ -107,19 +107,13 @@
     fillSelect($('hotkey'), Object.entries(S.hotkeys), s.hotkey);
     fillSelect($('language'), S.languages, s.language);
     fillSelect($('model'), Object.entries(S.models), s.model);
-    fillSelect($('aiModel'), S.aiModels, s.aiModel);
-    $('polishEngine').value = s.polishEngine;
-    const claude = s.polishEngine === 'claude';
-    document.querySelectorAll('.claude-only').forEach((el) => { el.style.display = claude ? '' : 'none'; });
-    $('aiRow').style.display = claude ? 'none' : '';
-    $('engineNote').textContent = claude ? 'Best quality. Text is sent to Anthropic; needs an API key.' : 'Private and free. Text never leaves this computer.';
     const ai = S.localAi || {};
     $('aiStatus').textContent = ai.status === 'ready' ? 'Ready.' : ai.status === 'downloading' ? 'Downloading… ' + Math.round((ai.progress || 0) * 100) + '%'
       : ai.status === 'error' ? 'Download failed. Check your internet and try again.' : 'Downloads once (about 1.1 GB) the first time you polish, or now.';
     $('aiDownload').style.display = ai.status === 'ready' || ai.status === 'downloading' ? 'none' : '';
     $('hfKey').textContent = S.handsfreeShortcut;
     for (const id of ['commands', 'fillers', 'grammar', 'trailingSpace', 'alwaysPolish', 'launchAtLogin']) $(id).checked = !!s[id];
-    for (const id of ['dictionary', 'custom', 'apiKey']) if (document.activeElement !== $(id)) $(id).value = s[id] || '';
+    for (const id of ['dictionary', 'custom']) if (document.activeElement !== $(id)) $(id).value = s[id] || '';
     $('modelNote').textContent = S.model.status === 'loading' ? 'Loading…' : S.model.status === 'error' ? 'Not loaded. See Home.' : 'Runs on this computer and works offline.';
   }
 
@@ -142,17 +136,13 @@
   });
 
   $('aiDownload').addEventListener('click', () => dictum.invoke('home:downloadAi'));
-  for (const id of ['hotkey', 'language', 'model', 'aiModel', 'polishEngine']) $(id).addEventListener('change', (e) => update({ [id]: e.target.value }));
+  for (const id of ['hotkey', 'language', 'model']) $(id).addEventListener('change', (e) => update({ [id]: e.target.value }));
   for (const id of ['commands', 'fillers', 'grammar', 'trailingSpace', 'alwaysPolish', 'launchAtLogin']) $(id).addEventListener('change', (e) => update({ [id]: e.target.checked }));
-  for (const id of ['dictionary', 'custom', 'apiKey']) {
+  for (const id of ['dictionary', 'custom']) {
     let t = null;
     $(id).addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => update({ [id]: e.target.value.trim() }), 400); });
     $(id).addEventListener('change', (e) => { clearTimeout(t); update({ [id]: e.target.value.trim() }).then(() => toast('Saved')); });
   }
-  $('showKey').addEventListener('click', () => {
-    const k = $('apiKey'); k.type = k.type === 'password' ? 'text' : 'password';
-    $('showKey').textContent = k.type === 'password' ? 'Show' : 'Hide';
-  });
   $('search').addEventListener('input', renderHistory);
   $('clearHistory').addEventListener('click', () => {
     if (confirm('Delete all dictation history? Your stats are kept.')) dictum.invoke('home:clearHistory').then((s) => { S = s; render(); });

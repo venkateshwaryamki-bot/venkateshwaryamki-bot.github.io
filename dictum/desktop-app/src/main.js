@@ -1,5 +1,5 @@
 // Dictum for desktop: hold a key, talk, let go, and your words are typed into whatever app you're in.
-// Lives in the system tray. Speech recognition runs locally with Whisper; AI polish (optional) uses Claude.
+// Lives in the system tray. Speech recognition runs locally with Whisper; so does the optional AI rewrite. No account, no API key.
 const {
   app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, nativeTheme,
   systemPreferences, globalShortcut, shell, session, Notification, clipboard,
@@ -11,7 +11,6 @@ const path = require('path');
 const store = require('./store');
 const transcriber = require('./transcriber');
 const { pasteText, undo } = require('./paste');
-const { polish, describeError } = require('./polish');
 const localai = require('./localai');
 const core = require('./shared/core.js');
 
@@ -42,12 +41,6 @@ const LANGUAGES = [
   ['pt', 'Portuguese'], ['nl', 'Dutch'], ['ru', 'Russian'], ['ar', 'Arabic'], ['tr', 'Turkish'],
   ['id', 'Indonesian'], ['ja', 'Japanese'], ['ko', 'Korean'], ['zh', 'Chinese'],
 ];
-const AI_MODELS = [
-  ['claude-opus-5-5', 'Claude Opus 5.5 (best)'],
-  ['claude-sonnet-5-5', 'Claude Sonnet 5.5 (balanced)'],
-  ['claude-haiku-5-5', 'Claude Haiku 5.5 (fastest)'],
-];
-
 let hook = null;           // uiohook-napi: global key events + simulated paste
 let keys = null;
 let hookError = null;
@@ -90,7 +83,7 @@ async function loadModel() {
     await transcriber.load(key, modelDirs(), (p) => { model.progress = p; changed(); });
     if (store.settings.model !== key) return; // switched again meanwhile
     model = { status: 'ready', progress: 1, error: null };
-    if (store.settings.polishEngine !== 'claude' && !SMOKE) setTimeout(prepareLocalAi, 20000);
+    if (!SMOKE) setTimeout(prepareLocalAi, 20000);
   } catch (e) {
     console.error('model load failed', e);
     model = { status: 'error', progress: null, error: friendlyModelError(e) };
@@ -167,13 +160,8 @@ async function finish() {
     let polished = false;
     if (r.polish) {
       const label = core.MODES[s.mode] ? core.MODES[s.mode].label : 'Clean';
-      const useClaude = s.polishEngine === 'claude' && s.apiKey;
       showPill({ state: 'polishing', text: label });
       try {
-        if (useClaude) {
-          text = await polish({ text, mode: s.mode, apiKey: s.apiKey, model: s.aiModel, custom: s.custom, dictionary: s.dictionary });
-          polished = true;
-        } else {
           const res = await localai.polish({ text, mode: s.mode, custom: s.custom }, modelDirs(), (p) => {
             localAi = { status: 'downloading', progress: p };
             showPill({ state: 'polishing', text: 'Downloading free AI · ' + Math.round(p * 100) + '%' });
@@ -181,11 +169,10 @@ async function finish() {
           });
           localAi = { status: 'ready', progress: 1 };
           text = res.text; polished = res.changed;
-        }
       } catch (e) {
         console.error('polish failed', e);
-        localAi = useClaude ? localAi : { status: 'error', progress: null };
-        note = useClaude ? describeError(e) : 'AI polish unavailable (' + String(e.message || e).slice(0, 60) + '). Inserted as spoken.';
+        localAi = { status: 'error', progress: null };
+        note = 'AI polish unavailable (' + String(e.message || e).slice(0, 60) + '). Inserted as spoken.';
       }
     }
     const out = text + (s.trailingSpace && !/\s$/.test(text) ? ' ' : '');
@@ -449,7 +436,6 @@ function snapshot() {
     hotkeys: HOTKEYS,
     languages: LANGUAGES,
     models: Object.fromEntries(Object.entries(transcriber.MODELS).map(([k, m]) => [k, m.label])),
-    aiModels: AI_MODELS,
     modes: Object.fromEntries(Object.entries(core.MODES).map(([k, m]) => [k, { label: m.label, hint: m.hint }])),
     handsfreeShortcut: HANDSFREE_SHORTCUT.replace('Control', IS_MAC ? '⌃' : 'Ctrl').replace('Alt', IS_MAC ? '⌥' : 'Alt'),
     dataDir: store.path(),

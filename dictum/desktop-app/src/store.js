@@ -1,8 +1,7 @@
 // Settings, history and usage stats, kept as JSON in the app's user-data folder.
-// The Claude API key is encrypted with the OS keychain when one is available.
 const fs = require('fs');
 const path = require('path');
-const { app, safeStorage } = require('electron');
+const { app } = require('electron');
 
 const IS_MAC = process.platform === 'darwin';
 const DEFAULTS = {
@@ -16,9 +15,6 @@ const DEFAULTS = {
   trailingSpace: true,
   mode: 'clean',
   alwaysPolish: false,
-  polishEngine: 'local',   // 'local' (free, on this computer) or 'claude' (needs an API key)
-  apiKey: '',
-  aiModel: 'claude-opus-5-5',
   custom: '',
   launchAtLogin: true,
   welcomed: false,
@@ -38,28 +34,17 @@ function writeJson(name, data) {
   fs.renameSync(tmp, file(name));
 }
 
-function decodeKey(v) {
-  if (typeof v === 'string' && v.startsWith('enc:')) {
-    try { return safeStorage.decryptString(Buffer.from(v.slice(4), 'base64')); } catch { return ''; }
-  }
-  return v || '';
-}
-function encodeKey(v) {
-  if (!v) return '';
-  try { if (safeStorage.isEncryptionAvailable()) return 'enc:' + safeStorage.encryptString(v).toString('base64'); } catch {}
-  return v;
-}
-
 function load() {
   dir = app.getPath('userData');
   fs.mkdirSync(dir, { recursive: true });
   const raw = readJson('settings.json', {});
-  settings = { ...DEFAULTS, ...raw, apiKey: decodeKey(raw.apiKey) };
+  settings = { ...DEFAULTS };
+  for (const k of Object.keys(DEFAULTS)) if (k in raw) settings[k] = raw[k]; // drops settings from older versions
   history = readJson('history.json', []);
   stats = { words: 0, seconds: 0, count: 0, ...readJson('stats.json', {}) };
 }
 
-function saveSettings() { writeJson('settings.json', { ...settings, apiKey: encodeKey(settings.apiKey) }); }
+function saveSettings() { writeJson('settings.json', settings); }
 
 module.exports = {
   DEFAULTS,

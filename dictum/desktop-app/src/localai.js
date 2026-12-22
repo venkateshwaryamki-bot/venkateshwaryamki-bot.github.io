@@ -75,8 +75,9 @@ async function polish({ text, mode, custom }, opts, onProgress) {
   let reply = (Array.isArray(last) ? last[last.length - 1].content : String(last)).trim();
   reply = reply.replace(/\n*[^\n]*\[(?:your|recipient|name|company)[^\]]*\][^\n]*/gi, '').trim(); // drop "[Your Name]" lines
   reply = reply.replace(/^(?:here(?:'s| is)[^:\n]*:|rewritten(?: text)?:|sure[^:\n]*:)\s*/i, '').replace(/^["“](.*)["”]$/s, '$1').trim();
+  const lost = (text.match(/\d+/g) || []).some((n) => !reply.includes(n));
   const rwords = (reply.match(/\S+/g) || []).length;
-  if (!reply || rwords < Math.min(3, words) || rwords > words * 4 + 40) return { text, changed: false };
+  if (!reply || lost || rwords < Math.min(3, words) || rwords > words * 4 + 40) return { text, changed: false };
   return { text: reply, changed: true };
 }
 

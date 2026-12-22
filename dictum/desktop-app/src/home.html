@@ -101,10 +101,7 @@
       <div class="card form">
         <h2>AI polish <span class="badge">free</span></h2>
         <p class="muted small">Hold Shift while dictating and an AI rewrites your words in the style you picked: email, message, notes, formal or AI prompt. It runs on this computer: free, private, no account or key.</p>
-        <label class="row"><span><b>AI engine</b><small id="engineNote"></small></span><select id="polishEngine"><option value="local">On this computer (free)</option><option value="claude">Claude (your own API key)</option></select></label>
         <div class="row" id="aiRow"><span><b>Free AI model</b><small id="aiStatus"></small></span><button class="ghost" id="aiDownload">Download now</button></div>
-        <label class="row claude-only"><span><b>Claude API key</b><small><a href="https://console.anthropic.com/settings/keys">Get a key</a> · stored encrypted on this computer</small></span><span class="keybox"><input id="apiKey" type="password" placeholder="sk-ant-…" spellcheck="false" autocomplete="off"><button class="ghost sm" id="showKey" type="button">Show</button></span></label>
-        <label class="row claude-only"><span><b>Claude model</b></span><select id="aiModel"></select></label>
         <label class="row"><span><b>Polish every dictation</b><small>Without holding Shift.</small></span><input type="checkbox" class="sw" id="alwaysPolish"></label>
         <label class="col"><span><b>About you</b><small>Optional. e.g. “I'm a lawyer. Use British spelling. Sign emails as Priya.”</small></span><textarea id="custom" rows="2"></textarea></label>
       </div>
@@ -112,7 +109,7 @@
       <div class="card form">
         <h2>General</h2>
         <label class="row"><span><b>Open at login</b><small>Start Dictum quietly in the background when you sign in.</small></span><input type="checkbox" class="sw" id="launchAtLogin"></label>
-        <div class="row"><span><b>Your data</b><small>Settings and history stay in this folder. Nothing is uploaded, except text you choose to polish with Claude.</small></span><button class="ghost" id="openData">Open folder</button></div>
+        <div class="row"><span><b>Your data</b><small>Settings and history stay in this folder. Nothing you say or write is uploaded.</small></span><button class="ghost" id="openData">Open folder</button></div>
       </div>
     </section>
   </main>

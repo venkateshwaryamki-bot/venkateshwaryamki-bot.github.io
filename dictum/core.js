@@ -62,19 +62,32 @@
   }
 
   // ---------- Built-in grammar fixes (offline, no AI) ----------
+  // Rule of thumb: act only when the fix is certain, otherwise leave the speaker's words alone.
+  // Cases live in desktop-app/scripts/test-grammar.js.
+
   // Self-corrections: "Tuesday, no wait, Wednesday" -> "Wednesday"; "to John, no wait, to Priya" -> "to Priya".
-  const CORRECTION = /([^.!?\n]*?)[,\s]+(?:no,? wait|no,? sorry|sorry,? i mean|i mean,? no|oops|actually,? no|make that|or rather)[,.]?\s+([^,.!?\n]+)/gi;
-  const LINK_WORDS = /^(?:to|on|at|in|for|by|from|with|the|a|an|my|our|your|this|that|next|last)$/i;
+  const CORRECTION = /([^.!?\n]*?)([,.]?)\s+(?:no,? wait|no,? sorry|sorry,? i mean|i mean,? no|actually,? no)([,.]?)\s+([^,.!?\n]+)/gi;
+  const LINK_WORDS = /^(?:to|on|at|in|for|by|from|with|the|my|our|your)$/i;
+  const KINDS = [
+    /^(?:mon|tues|wednes|thurs|fri|satur|sun)day$/i,
+    /^(?:january|february|march|april|may|june|july|august|september|october|november|december)$/i,
+    /^(?:\d[\d,.:]*(?:st|nd|rd|th|am|pm|%)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred)$/i,
+    /^(?:today|tomorrow|tonight|yesterday)$/i,
+  ];
   function selfCorrect(t) {
-    return t.replace(CORRECTION, (m, before, after) => {
+    return t.replace(CORRECTION, (m, before, p1, p2, after) => {
       const words = before.trim().split(/\s+/).filter(Boolean);
       const repl = after.trim().split(/\s+/);
       if (!words.length) return m;
-      let cut = 1; // default: the replacement swaps the last word ("Tuesday" -> "Wednesday at 5")
-      const first = repl[0].toLowerCase();
-      const at = words.map((w) => w.toLowerCase()).lastIndexOf(first);
-      if (LINK_WORDS.test(first) && at >= 0 && words.length - at <= 5) cut = words.length - at;      // "to John" -> "to Priya"
-      else if (repl.length > 1 && words[words.length - 1].toLowerCase() === repl[repl.length - 1].toLowerCase()) cut = Math.min(repl.length, words.length); // "two hours" -> "three hours"
+      const last = words[words.length - 1];
+      const at = words.map((w) => w.toLowerCase()).lastIndexOf(repl[0].toLowerCase());
+      let cut = 0;
+      if (KINDS.some((k) => k.test(last) && k.test(repl[0]))) cut = 1;                       // Tuesday -> Wednesday (at 5)
+      else if (!p1) return m;                                                                // "there is no wait time"
+      else if (LINK_WORDS.test(repl[0]) && at >= 0 && words.length - at <= 4) cut = words.length - at; // to John -> to Priya
+      else if (repl.length > 1 && repl.length <= 4 && last.toLowerCase() === repl[repl.length - 1].toLowerCase()) cut = Math.min(repl.length, words.length); // two hours -> three hours
+      else if (repl.length === 1) cut = 1;                                                   // John -> Priya
+      if (!cut) return m;
       const kept = words.slice(0, words.length - cut).join(' ');
       return (/^\s/.test(before) ? ' ' : '') + (kept ? kept + ' ' : '') + after;
     });
@@ -84,35 +97,39 @@
     dont: "don't", doesnt: "doesn't", didnt: "didn't", cant: "can't", couldnt: "couldn't", wouldnt: "wouldn't",
     shouldnt: "shouldn't", isnt: "isn't", arent: "aren't", wasnt: "wasn't", werent: "weren't", havent: "haven't",
     hasnt: "hasn't", hadnt: "hadn't", im: "I'm", ive: "I've", youre: "you're", theyre: "they're", thats: "that's",
-    whats: "what's", theres: "there's", heres: "here's", lets: null, wont: null,
+    whats: "what's", theres: "there's", heres: "here's",
   };
-  const QUESTION_START = /^(?:what|why|how|when|where|who|whom|whose|which|can|could|would|will|should|shall|do|does|did|is|are|am|was|were|have|has|had|may|might|isn't|aren't|don't|doesn't|didn't|can't|won't|wouldn't|shouldn't|couldn't)\b/i;
-  const AN_EXCEPT = /^(?:uni|use|usu|uti|eu|one|once|ubiq|uran|euro|u\b)/i;   // "a university", "a one-off"
-  const A_EXCEPT = /^(?:hour|honest|honou?r|heir)/i;                         // "an hour"
+  const DOUBLED = /\b(the|a|an|i|to|of|and|is|in|for|it|we|you|he|she|they|my|our|with|this|on|at|are|was|but|or|if|as|be)(?:\s+\1\b)+/gi;
+  // Only used to pick "?" or "." when the end mark is missing: needs question word order, so "Do it now" is not one.
+  const AUX = "(?:is|are|am|was|were|do|does|did|can|could|will|would|shall|should|has|have|had|isn't|aren't|don't|doesn't|didn't|can't|won't|wouldn't|shouldn't|couldn't)";
+  const QUESTION = new RegExp('^(?:(?:what|why|how|who|where|when|which)\\b(?:\\s+\\w+){0,2}?\\s+' + AUX + '\\b|(?:what|where|who|how)\'s\\b|' + AUX + '\\s+(?:i|you|we|he|she|they|there)\\b|(?:is|are|was|were|does|did|can|could|will|would|should|has)\\s+(?:it|the|this|that|these|those|my|your|our|his|her|their)\\b)', 'i');
+  const YOU_SOUND = /^(?:uni(?!n|m|d)|us[eua]|ute|uto|eu|one(?!r)|once|ubiq|uran|unan)/i;   // "a university", "a one-off"
+  const SILENT_H = /^(?:hour|honest|honou?r|heir)/i;                                        // "an hour"
+  const NOT_NOUNISH = /^(?:and|or|is|as|at|if|in|of|on|are|am|a|an|i|it|to|for|the|has|was|be|but|than|then|will|can)$/i; // "sections a and b"
 
-  /** Light grammar pass: self-corrections, doubled words, a/an, contractions, sentence punctuation. */
-  function grammar(t) {
+  /** Light grammar pass. ends: also add a missing final "." or "?" (off for engines that deliver half sentences). */
+  function grammar(t, ends) {
     if (!t) return t;
     t = selfCorrect(t);
-    t = t.replace(/\b(\w+)(\s+\1\b)+/gi, (m, w) => (/^(?:that|had|very|so|no|bye|ha)$/i.test(w) ? m : w));
+    t = t.replace(DOUBLED, (m, w) => w);
     t = t.replace(/\b(a|an)\s+([A-Za-z][\w'-]*)/g, (m, art, w) => {
-      const vowel = /^[aeiou]/i.test(w) ? !AN_EXCEPT.test(w) : A_EXCEPT.test(w);
-      const want = vowel ? 'an' : 'a';
-      if (art.toLowerCase() === want) return m;
-      return (art[0] === 'A' ? want[0].toUpperCase() + want.slice(1) : want) + ' ' + w;
+      if (NOT_NOUNISH.test(w) || w.length < 2 || /^[A-Z]{2}/.test(w)) return m;             // initialisms: "an MRI", "a US firm"
+      const an = /^[aeiou]/i.test(w) ? !YOU_SOUND.test(w) : SILENT_H.test(w);
+      return (an ? 'an ' : 'a ') + w;
     });
-    t = t.replace(/\b([A-Za-z]+)\b/g, (w) => {
-      const c = CONTRACTIONS[w.toLowerCase()];
-      return c ? (w[0] === w[0].toUpperCase() ? c[0].toUpperCase() + c.slice(1) : c) : w;
+    t = t.replace(/\b[A-Za-z]+\b/g, (w) => {
+      const c = Object.prototype.hasOwnProperty.call(CONTRACTIONS, w.toLowerCase()) && CONTRACTIONS[w.toLowerCase()];
+      if (!c || /^[A-Z]{2}/.test(w)) return w;
+      return w[0] === w[0].toUpperCase() ? c[0].toUpperCase() + c.slice(1) : c;
     });
-    // Sentence ends: questions get "?", and every paragraph or bullet ends with punctuation.
-    t = t.split('\n').map((line) => {
-      if (!/[A-Za-z0-9)]\s*$/.test(line) || /^\s*$/.test(line) || /^\s*•/.test(line)) return line;
-      const last = line.split(/(?<=[.!?])\s+/).pop();
-      return line.replace(/\s*$/, QUESTION_START.test(last.trim()) ? '?' : '.');
-    }).join('\n');
-    t = t.split(/(?<=[.!?])([ \t]+|\n+)/).map((sen) => (QUESTION_START.test(sen) && /\.$/.test(sen) && sen.split(' ').length > 2 ? sen.slice(0, -1) + '?' : sen)).join('');
-    t = t.replace(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|april|june|july|august|september|october|november|december)\b/gi, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
+    t = t.replace(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|april|june|july|august|september|october|november|december)\b/g, (w) => w[0].toUpperCase() + w.slice(1));
+    if (ends) {
+      t = t.split('\n').map((line) => {
+        const last = line.split(/(?<=[.!?])\s+/).pop().trim();
+        if (/^\s*•/.test(line) || !/[A-Za-z0-9)]$/.test(last) || last.split(/\s+/).length < 3) return line;
+        return line.trimEnd() + (QUESTION.test(last) ? '?' : '.');
+      }).join('\n');
+    }
     return tidy(t);
   }
 
@@ -127,7 +144,7 @@
     if (opts.commands !== false) COMMANDS.forEach(([re, to]) => { t = t.replace(re, to); });
     if (opts.fillers !== false) t = t.replace(FILLERS, ' ');
     t = tidy(t);
-    return opts.grammar ? grammar(t) : t;
+    return opts.grammar ? grammar(t, !!opts.whisper) : t;
   }
 
   /** Join a new segment onto existing text before the cursor: spacing + sentence case. */

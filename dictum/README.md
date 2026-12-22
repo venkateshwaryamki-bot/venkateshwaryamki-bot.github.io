@@ -28,10 +28,10 @@ a chat message, meeting notes, formal prose or an AI prompt (with Claude).
 
 ## AI polish setup
 
-Polish is optional. It sends **text only** (never audio) to Anthropic's Claude API with **your own key**:
+The desktop app needs no setup: its AI runs on your computer. On the **web and Android**, polish is optional. It sends **text only** (never audio) to Anthropic's Claude API with **your own key**:
 
 1. Create a key at https://console.anthropic.com/settings/keys
-2. Paste it in **Settings › AI polish** (web, Android and desktop app).
+2. Paste it in **Settings › AI polish** (web and Android).
 
 The default model is Claude Opus 5.5 (best quality); Sonnet 5.5 and Haiku 5.5 (fastest, cheapest) can be picked in Settings.
 
@@ -61,13 +61,13 @@ lives in your system tray (Mac: menu bar) and starts at login. No Python or term
 |---|---|
 | Hold **Right Ctrl** (Mac: **Right Option**), talk, let go | Cleaned text typed where your cursor is |
 | **Double-tap** the key | Hands-free: keep talking, tap once more to insert (also **Ctrl+Alt+Space**) |
-| Hold the key **+ Shift** | Rewritten in your chosen style by a free AI model that runs on your computer (Claude optional) |
+| Hold the key **+ Shift** | Rewritten in your chosen style by a free AI model that runs on your computer |
 | **Esc** while listening | Cancel |
 | Say "scratch that" | Undo the last insertion |
 
 The Dictum window has a try-it box, your history (searchable, one-click copy), usage stats and Settings:
 dictation key, language, speech model (Fast built-in, or Accurate, downloaded once), spoken punctuation,
-filler removal, automatic grammar fixes, dictionary, AI polish (free on-device Qwen2.5 1.5B, downloaded once, about 1.1 GB; or Claude with your own key), open at login.
+filler removal, automatic grammar fixes, dictionary, AI polish (free on-device Qwen2.5 1.5B, downloaded once, about 1.1 GB), open at login.
 
 First launch: Windows SmartScreen › **More info › Run anyway**. Mac › right-click › **Open**, then allow
 **Accessibility** and **Microphone**. Linux needs an X11 session; install `xdotool` for the most reliable typing.

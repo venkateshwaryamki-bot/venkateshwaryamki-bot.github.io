@@ -1,7 +1,7 @@
 {
   "name": "dictum",
   "productName": "Dictum",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Talk instead of typing, in any app. Hold a key, speak, let go.",
   "main": "src/main.js",
   "author": "Dictum",
@@ -11,10 +11,10 @@
     "sync": "node scripts/sync.js",
     "fetch-model": "node scripts/fetch-model.js",
     "start": "npm run sync && electron .",
-    "dist": "npm run sync && electron-builder --publish never"
+    "dist": "npm run sync && electron-builder --publish never",
+    "test": "node scripts/test-grammar.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.17.0",
     "@huggingface/transformers": "^4.3.2",
     "uiohook-napi": "^1.5.5"
   },
