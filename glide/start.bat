@@ -44,7 +44,6 @@ if not defined PY (
   echo       Fix: close this window and double-click start.bat again.
   goto :fail
 )
-echo   Using Python: !PY!
 
 rem --- 3. Private environment with Glide's two libraries ---------------------------------
 if not exist ".venv\Scripts\python.exe" (
@@ -56,16 +55,20 @@ if not exist ".venv\Scripts\python.exe" (
   echo   Using your main Python instead of a private environment.
   set "RUN=!PY!"
 )
-!RUN! -m pip install -q --disable-pip-version-check -r requirements.txt <nul
+rem Only go online when a library is missing, so Glide starts fast and works without internet.
+!RUN! -c "import importlib.util as u, sys; sys.exit(not (u.find_spec('pynput') and u.find_spec('qrcode')))" <nul >nul 2>&1
 if errorlevel 1 (
-  echo.
-  echo   [X] Couldn't download Glide's libraries. Check the laptop is online, then try again.
-  goto :fail
+  !RUN! -m pip install -q --disable-pip-version-check -r requirements.txt <nul
+  if errorlevel 1 (
+    echo.
+    echo   [X] Couldn't download Glide's libraries. Check the laptop is online, then try again.
+    goto :fail
+  )
 )
 
-rem --- 4. Run ------------------------------------------------------------------------------
+rem --- 4. Run in the background and open the Glide page. This window then closes. ----------
 echo.
-!RUN! glide.py %*
+!RUN! glide.py --launch %*
 if errorlevel 1 goto :fail
 exit /b 0
 

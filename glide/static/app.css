@@ -44,18 +44,13 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 svg { display: block; }
 
 /* ---------- ambient background ---------- */
-.aurora { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
-.aurora i {
-  position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%;
-  filter: blur(80px); opacity: 0.22; mix-blend-mode: screen;
-  animation: drift 26s ease-in-out infinite alternate;
-}
-.aurora i:nth-child(1) { background: #6d4dff; top: -35vmax; left: -25vmax; }
-.aurora i:nth-child(2) { background: #00b8d9; bottom: -40vmax; right: -30vmax; animation-delay: -9s; }
-.aurora i:nth-child(3) { background: #c04dff; top: 30%; left: 40%; width: 40vmax; height: 40vmax; opacity: 0.1; animation-delay: -17s; }
-@keyframes drift {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(6vmax, 4vmax, 0) scale(1.12); }
+/* Plain gradients, painted once. (Animated blurred shapes kept the phone's GPU busy all the time.) */
+.aurora {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(75vmax 60vmax at 4% -6%, rgba(109, 77, 255, 0.26), transparent 70%),
+    radial-gradient(75vmax 60vmax at 100% 108%, rgba(0, 184, 217, 0.22), transparent 70%),
+    radial-gradient(45vmax 40vmax at 62% 48%, rgba(192, 77, 255, 0.07), transparent 70%);
 }
 
 /* ---------- layout ---------- */
@@ -79,7 +74,6 @@ svg { display: block; }
   height: 32px; padding: 0 13px 0 11px; border-radius: 99px;
   background: var(--surface); border: 1px solid var(--line);
   font-size: 13px; color: var(--muted);
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   max-width: 52vw; transition: border-color 0.4s, color 0.4s;
 }
 .status .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -95,6 +89,19 @@ svg { display: block; }
 }
 
 .actions { display: flex; gap: 8px; }
+
+/* ---------- quick actions ---------- */
+.quick { display: flex; gap: 6px; }
+.no-quick .quick { display: none; }
+.icon-btn:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+@media (orientation: portrait) {
+  .top { flex-wrap: wrap; }
+  .brand, .actions { flex: none; }
+  .status { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 180px); }   /* logo, three buttons and gaps stay on this row */
+  .brand span { display: none; }
+  .quick { order: 5; flex: 0 0 100%; }
+  .quick .icon-btn { flex: 1; width: auto; height: 44px; }
+}
 .icon-btn {
   width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center;
   background: var(--surface); border: 1px solid var(--line);
@@ -215,9 +222,10 @@ body:not(.online) .pad { opacity: 0.55; filter: saturate(0.6); }
   backdrop-filter: blur(28px) saturate(1.4); -webkit-backdrop-filter: blur(28px) saturate(1.4);
   border-top: 1px solid var(--line-2);
   box-shadow: 0 -30px 60px rgba(0, 0, 0, 0.5);
-  transform: translateY(105%); transition: transform 0.45s var(--ease);
+  transform: translateY(105%); visibility: hidden;      /* hidden while closed: its blur costs nothing */
+  transition: transform 0.38s var(--ease), visibility 0s 0.38s;
 }
-.sheet.open { transform: translateY(0); }
+.sheet.open { transform: translateY(0); visibility: visible; transition-delay: 0s; }
 .grab { width: 38px; height: 4px; border-radius: 4px; background: var(--line-2); margin: 4px auto 14px; }
 .sheet h2 { margin: 0 0 14px; font-size: 18px; font-weight: 640; letter-spacing: -0.02em; }
 
@@ -306,6 +314,12 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border: 0; bo
   .status { height: 30px; max-width: 46vw; }
   .icon-btn { width: 38px; height: 34px; border-radius: 11px; }
   .icon-btn svg { width: 18px; height: 18px; }
+  .icon-btn { position: relative; }
+  .icon-btn::after { content: ""; position: absolute; inset: -5px -3px; }   /* bigger touch target than it looks */
+  .brand { flex: none; }
+  .status { margin: 0 auto 0 0; min-width: 0; flex: 0 1 auto; }
+  .quick, .actions { flex: none; }
+  .quick { padding-right: 10px; margin-right: 0; border-right: 1px solid var(--line); }
 
   /* The whole deck reads as one piece of glass, like a laptop's trackpad. */
   .deck {
@@ -368,6 +382,10 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border: 0; bo
   .hint-title { font-size: 15px; }
 }
 
+/* Narrow phones held sideways: keep the status readable by dropping what the keyboard sheet also has. */
+@media (orientation: landscape) and (max-width: 780px) { .quick .q-clip { display: none; } }
+@media (orientation: landscape) and (max-width: 860px) { body:not(.no-quick) .brand span { display: none; } }
+
 /* Pairing screen side by side when horizontal. */
 @media (orientation: landscape) and (max-height: 560px) {
   .pairing { place-items: start center; }
@@ -404,7 +422,7 @@ body.want-portrait .rotate-phone { animation-name: turn-back; }
 @keyframes turn { 0%, 20% { transform: rotate(0); } 55%, 100% { transform: rotate(-90deg); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .aurora i, .hint-ring::before, .hint-ring::after, .hint-ring span, .rotate-phone { animation: none; }
+  .hint-ring::before, .hint-ring::after, .hint-ring span, .rotate-phone { animation: none; }
 }
 
 /* ---------- native app (Android) ---------- */

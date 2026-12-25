@@ -17,6 +17,11 @@ rm -rf "$B" && mkdir -p "$B/gen" "$B/classes" "$B/assets/www"
 # 1. Web app + QR decoder -> assets (the browser-only manifest/pairing page aren't needed)
 cp ../static/index.html ../static/app.css ../static/app.js ../static/icon.svg vendor/jsQR.js "$B/assets/www/"
 
+# Every GlideNative method the page calls must exist in the app (setLandscape is only a fallback).
+for m in $(grep -oE 'GlideNative\.[a-zA-Z]+' ../static/app.js | cut -d. -f2 | sort -u); do
+  grep -A1 -r '@JavascriptInterface' src | grep -q "public void $m(" || { echo "MainActivity is missing $m()"; exit 1; }
+done
+
 # 2. Resources -> R.java
 aapt package -f -m -J "$B/gen" -M AndroidManifest.xml -S res -I "$ANDROID_JAR"
 

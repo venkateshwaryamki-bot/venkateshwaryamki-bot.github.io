@@ -3,6 +3,8 @@
 Glide - use your phone as a wireless trackpad for your computer.
 
 Run this on your laptop, then scan the QR code with your phone (same Wi-Fi).
+`--launch` runs it hidden in the background instead; the page at /pair shows its
+status and has the start-at-sign-in switch and the Stop button.
 The phone opens a touch trackpad in its browser; every gesture is streamed
 over a WebSocket and turned into real mouse / keyboard input here.
 
@@ -26,21 +28,29 @@ import secrets
 import shutil
 import socket
 import struct
+import subprocess
 import sys
+import threading
 import time
 import webbrowser
 import zipfile
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
-from urllib.request import urlopen
+from urllib.request import ProxyHandler, Request, build_opener, urlopen
 
-VERSION = "1.2.0"
+VERSION = "1.5.0"
 DISCOVER_MSG = b"GLIDE_DISCOVER"
 HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 CONFIG_DIR = Path.home() / ".glide"
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 SYSTEM = platform.system()  # 'Windows', 'Darwin', 'Linux'
+LOG_FILE = CONFIG_DIR / "glide.log"
+
+# Redirected output (background mode) may not be UTF-8: never crash on a symbol.
+for _stream in (sys.stdout, sys.stderr):
+    if _stream is not None and hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(errors="replace")
 
 # --------------------------------------------------------------------------- #
 #  Terminal styling
@@ -49,7 +59,7 @@ SYSTEM = platform.system()  # 'Windows', 'Darwin', 'Linux'
 if SYSTEM == "Windows":
     os.system("")  # enables ANSI escape codes in the Windows console
 
-USE_COLOR = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
+USE_COLOR = sys.stdout is not None and sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
 
 
 def c(text: str, code: str) -> str:
@@ -60,12 +70,134 @@ def log(msg: str, kind: str = "info") -> None:
     stamp = time.strftime("%H:%M:%S")
     icon = {"info": c("●", "38;5;111"), "ok": c("●", "38;5;114"),
             "warn": c("●", "38;5;214"), "err": c("●", "38;5;203")}[kind]
-    print(f"  {c(stamp, '2')}  {icon}  {msg}", flush=True)
+    if sys.stdout is not None:      # pythonw.exe has no output at all
+        print(f"  {c(stamp, '2')}  {icon}  {msg}", flush=True)
 
 
 # --------------------------------------------------------------------------- #
 #  Input backend (pynput, with per-OS tuning)
 # --------------------------------------------------------------------------- #
+
+def tune_windows() -> float:
+    """Work in real screen pixels and return the display scale (1.5 = 150 %).
+
+    Without this, Windows gives a Python program "virtual" pixels: on a laptop at
+    150 % scaling the pointer could only land on every 1.5th pixel, which looks
+    steppy. The scale is multiplied back in, so the pointer speed stays the same.
+    """
+    import ctypes
+    user32 = ctypes.windll.user32
+    try:
+        user32.SetProcessDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+        aware = user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))   # per monitor v2
+    except AttributeError:
+        aware = 0
+    if not aware:
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)                  # Windows 8.1
+        except (AttributeError, OSError):
+            user32.SetProcessDPIAware()
+    try:
+        ctypes.windll.winmm.timeBeginPeriod(1)      # 1 ms sleeps instead of ~15 ms
+        k32 = ctypes.windll.kernel32
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        k32.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+        k32.SetPriorityClass(k32.GetCurrentProcess(), 0x8000)   # above normal: stay smooth when busy
+    except (AttributeError, OSError):
+        pass
+    try:
+        return max(1.0, user32.GetDpiForSystem() / 96)
+    except AttributeError:
+        return 1.0
+
+
+class MotionPlayer(threading.Thread):
+    """Plays pointer motion and scrolling back evenly.
+
+    The phone reports movement in bursts: once per screen frame, and Wi-Fi often
+    delivers several reports together. Applying each one at once makes the pointer
+    hop. Instead, every report is spread over the time until the next one is due
+    (measured, 3-30 ms), in small steps every few milliseconds. A steady link gets
+    almost no smoothing; a stuttering one gets just enough.
+    """
+
+    TICK = 0.004
+    SCROLL_TICK = 0.008
+
+    def __init__(self, backend: "InputBackend"):
+        super().__init__(daemon=True, name="glide-motion")
+        self.backend = backend
+        self.wake = threading.Event()
+        self.lock = threading.RLock()     # also serialises every input call
+        self.dx = self.dy = self.sx = self.sy = 0.0
+        self.gap = 0.012                  # smoothed time between reports
+        self.last_push = 0.0
+        self.move_until = self.scroll_until = 0.0
+
+    def push(self, dx: float = 0.0, dy: float = 0.0, sx: float = 0.0, sy: float = 0.0) -> None:
+        now = time.perf_counter()
+        with self.lock:
+            gap = now - self.last_push
+            if gap > 0.0015:              # quicker than that is one clump, delivered together
+                self.last_push = now
+            if gap < 0.08:                # same gesture; longer gaps are pauses
+                if gap > 0.0015:
+                    self.gap += (gap - self.gap) * 0.2
+                until = now + min(0.030, max(0.003, self.gap))
+            else:
+                until = now + 0.003       # first report of a gesture: nothing to blend with, go now
+            if dx or dy:
+                self.dx += dx
+                self.dy += dy
+                self.move_until = until
+            if sx or sy:
+                self.sx += sx
+                self.sy += sy
+                self.scroll_until = max(until, now + self.SCROLL_TICK)
+        self.wake.set()
+
+    def flush(self) -> None:
+        """Finish pending motion now, so a click lands exactly where the finger stopped."""
+        with self.lock:
+            dx, dy, sx, sy = self.dx, self.dy, self.sx, self.sy
+            self.dx = self.dy = self.sx = self.sy = 0.0
+            if dx or dy:
+                self.backend.move(dx, dy)
+            if sx or sy:
+                self.backend.scroll(sx, sy)
+
+    @staticmethod
+    def share(left: float, tick: float) -> float:
+        """Fraction of what's pending to play in this tick, `left` seconds before it is due."""
+        return 1.0 if left <= tick * 0.5 else min(1.0, tick / (left + tick * 0.5))
+
+    def run(self) -> None:
+        last = last_scroll = time.perf_counter()
+        while True:
+            if not (self.dx or self.dy or self.sx or self.sy):
+                self.wake.wait()
+                last = time.perf_counter() - self.TICK
+            self.wake.clear()
+            now = time.perf_counter()
+            try:
+                with self.lock:
+                    if self.dx or self.dy:
+                        k = self.share(self.move_until - now, max(now - last, 0.001))
+                        dx, dy = self.dx * k, self.dy * k
+                        self.dx, self.dy = (0.0, 0.0) if k == 1.0 else (self.dx - dx, self.dy - dy)
+                        self.backend.move(dx, dy)
+                    if (self.sx or self.sy) and now - last_scroll >= self.SCROLL_TICK * 0.8:
+                        k = self.share(self.scroll_until - now, min(now - last_scroll, 0.012))
+                        last_scroll = now
+                        sx, sy = self.sx * k, self.sy * k
+                        self.sx, self.sy = (0.0, 0.0) if k == 1.0 else (self.sx - sx, self.sy - sy)
+                        self.backend.scroll(sx, sy)
+            except Exception as exc:      # the OS refused (e.g. missing permission)
+                self.dx = self.dy = self.sx = self.sy = 0.0
+                self.backend.report(exc)
+            last = now
+            time.sleep(self.TICK)
+
 
 class InputBackend:
     """Translates trackpad messages into OS input events.
@@ -75,6 +207,8 @@ class InputBackend:
     """
 
     def __init__(self) -> None:
+        self.scale = tune_windows() if SYSTEM == "Windows" else 1.0
+        self._last_error = 0.0
         try:
             from pynput import keyboard, mouse
         except Exception as exc:  # pragma: no cover - depends on host OS
@@ -131,10 +265,18 @@ class InputBackend:
                 [K.cmd, K.tab] if SYSTEM == "Windows" else [K.cmd]),
         }
 
+        self.motion = MotionPlayer(self)
+        self.motion.start()
+
+    def report(self, exc: Exception) -> None:
+        if time.monotonic() - self._last_error > 5:     # don't flood the log
+            self._last_error = time.monotonic()
+            log(f"Input error: {exc}", "err")
+
     # -- mouse ---------------------------------------------------------------
     def move(self, dx: float, dy: float) -> None:
-        self._mx += dx
-        self._my += dy
+        self._mx += dx * self.scale
+        self._my += dy * self.scale
         ix, iy = int(self._mx), int(self._my)
         if ix or iy:
             self._mx -= ix
@@ -181,8 +323,10 @@ class InputBackend:
             self.mouse.release(self._btn(name))
 
     def release_all(self) -> None:
-        for name in list(self._held):
-            self.up(name)
+        with self.motion.lock:
+            self.motion.flush()
+            for name in list(self._held):
+                self.up(name)
 
     # -- keyboard ------------------------------------------------------------
     def text(self, s: str) -> None:
@@ -297,13 +441,22 @@ def load_token(regenerate: bool) -> str:
     return tok
 
 
+def finite(v) -> float:
+    """A sane movement value: rejects NaN/Infinity and absurd jumps."""
+    v = float(v)
+    if not -20000 < v < 20000:
+        raise ValueError(v)
+    return v
+
+
 class GlideServer:
     def __init__(self, port: int, token: str, host_ip: str):
         self.port = port
         self.token = token
         self.host_ip = host_ip
         self.input = InputBackend()
-        self.clients: set[WebSocket] = set()
+        self.clients: dict[WebSocket, dict] = {}
+        self.stop = asyncio.Event()
         self.pair_url = f"http://{host_ip}:{port}/?k={token}"
         # Public id derived from the key: lets paired phones recognise this computer
         # on the network (e.g. after its IP changes) without revealing the key.
@@ -348,6 +501,10 @@ class GlideServer:
             await self.websocket(reader, writer, headers, query, peer)
             return
 
+        if url.path in ("/status", "/control"):
+            await self.control(reader, writer, method, url.path, headers, peer)
+            return
+
         if method not in ("GET", "HEAD"):
             await self.respond(writer, 405, b"Method not allowed", "text/plain")
             return
@@ -377,6 +534,38 @@ class GlideServer:
         if ctype.startswith("text/") or ctype.endswith(("javascript", "json", "svg+xml")):
             ctype += "; charset=utf-8"
         await self.respond(writer, 200, file.read_bytes(), ctype, head=(method == "HEAD"))
+
+    async def control(self, reader, writer, method, path, headers, peer) -> None:
+        """Status and switches for the Glide page on this computer (never the network)."""
+        # A custom header can't be sent cross-origin without a CORS preflight, which is
+        # never granted here, so other websites can't flip switches or stop Glide.
+        if not self.is_local(peer, headers) or (method == "POST" and headers.get("x-glide") != "1"):
+            await self.respond(writer, 403, b"Forbidden", "text/plain")
+            return
+        quitting = False
+        if path == "/control":
+            if method != "POST":
+                await self.respond(writer, 405, b"Method not allowed", "text/plain")
+                return
+            try:
+                size = min(4096, max(0, int(headers.get("content-length", "0"))))
+                req = json.loads(await asyncio.wait_for(reader.readexactly(size), 5))
+                action = req.get("action")
+            except (ValueError, AttributeError, asyncio.TimeoutError, asyncio.IncompleteReadError):
+                action, req = None, {}
+            if action == "autostart":
+                try:
+                    Autostart.set(bool(req.get("on")), self.port)
+                except OSError as exc:
+                    log(f"Couldn't change the start-up setting: {exc}", "warn")
+            elif action == "quit":
+                quitting = True
+        body = json.dumps({"glide": 1, "v": VERSION, "id": self.server_id, "host": socket.gethostname(),
+                           "os": SYSTEM, "phones": list(self.clients.values()),
+                           "autostart": Autostart.get(), "quitting": quitting}).encode()
+        await self.respond(writer, 200, body, "application/json")
+        if quitting:
+            self.stop.set()
 
     def is_local(self, peer, headers) -> bool:
         """Loopback peer *and* a loopback Host header.
@@ -428,28 +617,43 @@ class GlideServer:
         await writer.drain()
 
         ws = WebSocket(reader, writer)
-        self.clients.add(ws)
         device = headers.get("user-agent", "")
         via = "USB cable" if ipaddress.ip_address(peer[0]).is_loopback else peer[0]
+        self.clients[ws] = {"device": short_device(device), "via": "USB cable" if via == "USB cable" else "Wi-Fi"}
         log(f"{c('Connected', '38;5;114')}  {via}  {c(short_device(device), '2')}", "ok")
         await ws.send(json.dumps({"t": "hello", "host": socket.gethostname(), "id": self.server_id,
                                   "os": SYSTEM, "v": VERSION}))
+        seen = [time.monotonic()]
+        watchdog = asyncio.ensure_future(self.watch(ws, seen))
         try:
             while True:
                 msg = await ws.recv()
                 if msg is None:
                     break
+                seen[0] = time.monotonic()
                 await self.dispatch(ws, msg)
         except (asyncio.IncompleteReadError, ConnectionError, OSError):
             pass
         finally:
-            self.clients.discard(ws)
+            watchdog.cancel()
+            self.clients.pop(ws, None)
             self.input.release_all()   # never leave a button stuck down
             log(f"Disconnected  {via}", "info")
             try:
                 writer.close()
             except Exception:
                 pass
+
+    async def watch(self, ws: WebSocket, seen: list) -> None:
+        """Phones ping every 2 s. If one vanishes mid-drag, let go of the button; drop it later."""
+        while True:
+            await asyncio.sleep(2)
+            quiet = time.monotonic() - seen[0]
+            if quiet > 7:
+                self.input.release_all()
+            if quiet > 180:
+                ws.writer.close()
+                return
 
     async def dispatch(self, ws: WebSocket, msg: str) -> None:
         try:
@@ -459,32 +663,40 @@ class GlideServer:
         if not isinstance(m, list) or not m:
             return
         op, a = m[0], m[1:]
-        I = self.input
         try:
-            if op == "m":
-                I.move(float(a[0]), float(a[1]))
-            elif op == "s":
-                I.scroll(float(a[0]), float(a[1]))
-            elif op == "c":
-                I.click(str(a[0]), int(a[1]) if len(a) > 1 else 1)
-            elif op == "d":
-                I.down(str(a[0]))
-            elif op == "u":
-                I.up(str(a[0]))
-            elif op == "z":
-                I.zoom(float(a[0]))
-            elif op == "t":
-                I.text(str(a[0]))
-            elif op == "k":
-                I.key(str(a[0]))
-            elif op == "x":
-                I.combo(str(a[0]))
-            elif op == "p":
+            if op == "p":
                 await ws.send(json.dumps({"t": "pong", "id": a[0] if a else 0}))
+            elif op == "m":
+                self.input.motion.push(dx=finite(a[0]), dy=finite(a[1]))
+            elif op == "s":
+                self.input.motion.push(sx=finite(a[0]), sy=finite(a[1]))
+            else:
+                with self.input.motion.lock:
+                    self.input.motion.flush()
+                    self.act(op, a)
         except (IndexError, TypeError, ValueError):
             pass
+        except ConnectionError:
+            raise
         except Exception as exc:  # OS refused the event (e.g. missing permission)
-            log(f"Input error: {exc}", "err")
+            self.input.report(exc)
+
+    def act(self, op: str, a: list) -> None:
+        I = self.input
+        if op == "c":
+            I.click(str(a[0]), int(a[1]) if len(a) > 1 else 1)
+        elif op == "d":
+            I.down(str(a[0]))
+        elif op == "u":
+            I.up(str(a[0]))
+        elif op == "z":
+            I.zoom(float(a[0]))
+        elif op == "t":
+            I.text(str(a[0]))
+        elif op == "k":
+            I.key(str(a[0]))
+        elif op == "x":
+            I.combo(str(a[0]))
 
     # -- pairing page shown on the laptop ---------------------------------------
     def pair_page(self) -> str:
@@ -493,6 +705,51 @@ class GlideServer:
         return (tpl.replace("{{QR}}", svg)
                    .replace("{{URL}}", self.pair_url)
                    .replace("{{HOST}}", socket.gethostname()))
+
+
+class Autostart:
+    """Start Glide in the background when this user signs in (Windows and Linux)."""
+
+    RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+    DESKTOP = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart" / "glide.desktop"
+
+    @classmethod
+    def get(cls) -> bool | None:
+        """True / False, or None where Glide can't offer it."""
+        if SYSTEM == "Windows":
+            import winreg
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, cls.RUN_KEY) as k:
+                    return bool(winreg.QueryValueEx(k, "Glide")[0])
+            except OSError:
+                return False
+        if SYSTEM == "Linux":
+            return cls.DESKTOP.exists()
+        return None   # macOS ties the mouse permission to Terminal, so Glide must start from there
+
+    @classmethod
+    def set(cls, on: bool, port: int) -> None:
+        exe = Path(sys.executable)
+        if SYSTEM == "Windows" and exe.with_name("pythonw.exe").is_file():
+            exe = exe.with_name("pythonw.exe")      # no console flash at sign-in
+        extra = "" if port == 8765 else f" --port {port}"
+        cmd = f'"{exe}" "{HERE / "glide.py"}" --launch --quiet{extra}'
+        if SYSTEM == "Windows":
+            import winreg
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, cls.RUN_KEY) as k:
+                if on:
+                    winreg.SetValueEx(k, "Glide", 0, winreg.REG_SZ, cmd)
+                else:
+                    try:
+                        winreg.DeleteValue(k, "Glide")
+                    except FileNotFoundError:
+                        pass
+        elif SYSTEM == "Linux":
+            if on:
+                cls.DESKTOP.parent.mkdir(parents=True, exist_ok=True)
+                cls.DESKTOP.write_text(f"[Desktop Entry]\nType=Application\nName=Glide\nExec={cmd}\nTerminal=false\n")
+            else:
+                cls.DESKTOP.unlink(missing_ok=True)
 
 
 class AdbBridge:
@@ -698,15 +955,18 @@ async def main_async(args) -> None:
         srv = await asyncio.start_server(server.handle, "0.0.0.0", args.port)
     except OSError as exc:
         log(f"Port {args.port} is busy ({exc.strerror}). Try:  python glide.py --port 8766", "err")
-        return
+        sys.exit(1)
     try:
         loop = asyncio.get_running_loop()
         await loop.create_datagram_endpoint(lambda: Discovery(server), local_addr=("0.0.0.0", args.port))
     except OSError:
         log("Auto-discovery unavailable (UDP port busy) — pairing by QR still works", "warn")
-    banner(server)
+    if sys.stdout is not None and sys.stdout.isatty():
+        banner(server)
+    else:
+        log(f"Glide v{VERSION} listening on port {args.port}")
     if not args.no_usb:
-        asyncio.get_running_loop().create_task(
+        usb = asyncio.get_running_loop().create_task(   # keep a reference, or it may be collected
             AdbBridge(args.port, not args.no_adb_download, args.adb).run())
     if not args.no_browser:
         try:
@@ -714,7 +974,90 @@ async def main_async(args) -> None:
         except Exception:
             pass
     async with srv:
-        await srv.serve_forever()
+        await server.stop.wait()
+        log("Stopped from the Glide page")
+        server.input.release_all()
+        for ws in list(server.clients):
+            ws.writer.close()
+
+
+# --------------------------------------------------------------------------- #
+#  Background launch (what the desktop icon does)
+# --------------------------------------------------------------------------- #
+
+def local_call(port: int, action: str | None = None, **more) -> dict | None:
+    """Talk to a Glide already running on this computer. None if there isn't one."""
+    base = f"http://127.0.0.1:{port}"
+    try:
+        if action:
+            req = Request(f"{base}/control", data=json.dumps({"action": action, **more}).encode(),
+                          headers={"X-Glide": "1", "Content-Type": "application/json"})
+        else:
+            req = Request(f"{base}/status")
+        with build_opener(ProxyHandler({})).open(req, timeout=2) as r:   # never via a proxy
+            info = json.loads(r.read())
+        return info if info.get("glide") == 1 else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def port_in_use(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(1)
+        return s.connect_ex(("127.0.0.1", port)) == 0
+
+
+def launch(args) -> int:
+    """Start Glide hidden in the background, or just show its page if it's already running."""
+    page = f"http://127.0.0.1:{args.port}/pair"
+    running = local_call(args.port)
+    if running and (args.new_key or running.get("v") != VERSION):
+        local_call(args.port, "quit")           # restart to apply the new key / new version
+        for _ in range(40):
+            if not port_in_use(args.port):
+                break
+            time.sleep(0.1)
+        running = None
+    if not running:
+        if port_in_use(args.port):
+            log(f"Port {args.port} is already in use, probably by an older Glide window.", "err")
+            log("Close that window, then start Glide again.", "err")
+            return 3
+        cmd = [sys.executable, str(HERE / "glide.py"), "--no-browser", "--port", str(args.port)]
+        if Path(sys.executable).name.lower() == "pythonw.exe":
+            # The same python.exe always does the listening, so one firewall permission covers it.
+            cmd[0] = str(Path(sys.executable).with_name("python.exe"))
+        cmd += ["--host", args.host] if args.host else []
+        cmd += ["--new-key"] if args.new_key else []
+        cmd += ["--no-usb"] if args.no_usb else []
+        cmd += ["--no-adb-download"] if args.no_adb_download else []
+        cmd += ["--adb", args.adb] if args.adb else []
+        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        kwargs = ({"creationflags": 0x08000000 | 0x00000200} if SYSTEM == "Windows"   # no window, own group
+                  else {"start_new_session": True})
+        with open(LOG_FILE, "wb") as out:
+            proc = subprocess.Popen(cmd, cwd=HERE, stdin=subprocess.DEVNULL, stdout=out, stderr=out,
+                                    env={**os.environ, "PYTHONIOENCODING": "utf-8"}, **kwargs)
+        for _ in range(100):
+            if local_call(args.port):
+                break
+            if proc.poll() is not None:
+                log("Glide couldn't start:", "err")
+                if sys.stdout is not None:
+                    print(LOG_FILE.read_text(encoding="utf-8", errors="replace"))
+                return 1
+            time.sleep(0.2)
+        else:
+            log(f"Glide is taking too long to start. Details: {LOG_FILE}", "err")
+            return 1
+    log("Glide is running in the background. Closing this window won't stop it.", "ok")
+    if not args.quiet:
+        try:
+            webbrowser.open(page)
+        except Exception:
+            pass
+        log(f"Its page: {page}")
+    return 0
 
 
 def main() -> None:
@@ -726,7 +1069,15 @@ def main() -> None:
     ap.add_argument("--no-usb", action="store_true", help="disable USB-cable mode (adb reverse)")
     ap.add_argument("--no-adb-download", action="store_true", help="don't download adb automatically")
     ap.add_argument("--adb", help="path to an existing adb executable")
+    ap.add_argument("--launch", action="store_true", help="run in the background and open the Glide page")
+    ap.add_argument("--quiet", action="store_true", help="with --launch: don't open the page")
+    ap.add_argument("--stop", action="store_true", help="stop a Glide running in the background")
     args = ap.parse_args()
+    if args.stop:
+        log("Glide stopped." if local_call(args.port, "quit") else "Glide isn't running.")
+        return
+    if args.launch:
+        sys.exit(launch(args))
     try:
         asyncio.run(main_async(args))
     except KeyboardInterrupt:

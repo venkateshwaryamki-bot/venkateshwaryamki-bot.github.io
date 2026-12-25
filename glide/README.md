@@ -20,9 +20,14 @@ small server, and the phone opens the trackpad in its browser over your Wi-Fi.
    - **Windows:** double-click `start.bat`
    - **macOS:** double-click `start.command` (or run `./start.sh`)
    - **Linux:** `./start.sh`
-3. A pairing page with a QR code opens on the laptop (the QR code also prints in the terminal).
+3. The Glide page with a QR code opens on the laptop (on macOS and Linux the code also prints in the terminal).
    Scan it with your phone's camera. The phone and laptop must be on the **same Wi-Fi**.
 4. Optional: in the phone's browser, choose **Add to Home Screen** to get a full-screen app icon.
+
+On Windows, Glide then **runs in the background** with no window. The Glide page shows whether a
+phone is connected and has two controls: **Start Glide when I sign in**, and **Stop Glide**. Starting
+Glide again while it's running just opens that page. On macOS and Linux, keep the terminal open
+(or use `python glide.py --launch` on Linux).
 
 ## Android app (recommended on Android)
 
@@ -99,6 +104,7 @@ asks you to turn the phone if it's the wrong way round.
 | Three-finger swipe ← / → | Browser back / forward |
 | Three-finger swipe ↑ / ↓ | Task view / show desktop |
 | Side strip (dotted right edge) | Scroll with one finger |
+| Quick buttons (top) | Back, switch app, show desktop, copy, paste, volume, play/pause |
 | Left / Right buttons | Real press-and-hold buttons. Hold one while moving with another finger to drag. |
 
 The **keyboard** button opens typing, arrow keys, shortcuts (copy, paste, undo, switch app)
@@ -121,6 +127,8 @@ python glide.py --port 8766     # use another port
 python glide.py --host 192.168.1.20   # put a specific IP in the QR code
 python glide.py --new-key       # make a new pairing key (unpairs old phones)
 python glide.py --no-browser    # don't open the pairing page
+python glide.py --launch        # run in the background and open the Glide page (add --quiet for no page)
+python glide.py --stop          # stop a Glide running in the background
 python glide.py --no-usb        # turn off USB-cable (adb) mode
 python glide.py --adb PATH      # use a specific adb executable
 ```
@@ -134,9 +142,13 @@ python glide.py --adb PATH      # use a specific adb executable
   gesture engine handles tap, hold, two- and three-finger gestures, pinch, and momentum.
   If Wi-Fi stalls, motion is merged instead of queued, so the pointer never lags behind
   your finger. A canvas draws the touch-glow effect.
+- **Smoothness:** the phone removes tiny finger shakes with a speed-adaptive ("one euro") filter.
+  The computer spreads each motion report over the time until the next one is due (`MotionPlayer`),
+  so bursts from Wi-Fi don't make the pointer hop. Clicks first finish any pending motion, so they
+  land where the finger stopped. On Windows, Glide works in real pixels at any display scale.
 - **Security:** connections need a random pairing key that is embedded in the QR code
   (stored in `~/.glide/token`). The pairing page and the USB key handoff are only served to
-  the laptop itself or the phone on the cable. They check the Host header (so DNS-rebinding
+  the laptop itself or the phone on the cable, and so are the status and switches on the Glide page. They check the Host header (so DNS-rebinding
   tricks fail) and send no CORS headers, so websites open on the laptop can't read the key.
   Anyone without the key is rejected. Traffic is unencrypted LAN HTTP, so use Glide on
   networks you trust.
