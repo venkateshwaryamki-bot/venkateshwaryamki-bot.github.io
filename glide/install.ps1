@@ -37,6 +37,12 @@ try {
     if (-not $src) { throw "Couldn't download Glide." }
     Step "Unpacked."
 
+    # Updating: stop a Glide that is still running, and its old black window (versions before 1.5).
+    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        Where-Object { ($_.Name -like 'python*' -and $_.CommandLine -match 'glide\.py') -or
+                       ($_.Name -eq 'cmd.exe' -and $_.CommandLine -match 'Glide\\start\.bat') } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
     Step "Installing to $Dest ..."
     New-Item -ItemType Directory -Path $Dest -Force | Out-Null
     # Copy over any older install; keeps its .venv so updates start quickly.
@@ -59,7 +65,7 @@ try {
 
     Write-Host ""
     Write-Host "  Installed. Starting Glide now..." -ForegroundColor Green
-    Write-Host "  Next time, just double-click the Glide icon on your desktop." -ForegroundColor Green
+    Write-Host "  It runs quietly in the background. The Glide icon on your desktop opens its page." -ForegroundColor Green
     Write-Host ""
     Start-Process -FilePath (Join-Path $Dest 'start.bat') -WorkingDirectory $Dest
 }

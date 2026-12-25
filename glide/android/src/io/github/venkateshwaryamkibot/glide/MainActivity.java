@@ -7,9 +7,11 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Vibrator;
+import android.view.Display;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.View;
@@ -44,7 +46,8 @@ import java.util.Set;
 /**
  * Glide for Android: hosts the trackpad web app (bundled in assets/www) full-screen
  * and adds what a browser can't do well: LAN discovery, crisp haptics, keeping the
- * screen awake, camera access for QR pairing, and volume keys as mouse buttons.
+ * screen awake, camera access for QR pairing, USB-cable detection, volume keys as mouse
+ * buttons, the screen's fastest refresh rate and a Wi-Fi link that doesn't doze.
  */
 public class MainActivity extends Activity {
     private static final int REQ_CAMERA = 21;
@@ -55,6 +58,7 @@ public class MainActivity extends Activity {
     private Vibrator vibrator;
     private PermissionRequest pendingPermission;
     private volatile boolean volumeKeys;
+    private WifiManager.WifiLock wifiLock;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,6 +67,7 @@ public class MainActivity extends Activity {
         w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         w.setStatusBarColor(Color.parseColor("#08080D"));
         w.setNavigationBarColor(Color.parseColor("#08080D"));
+        useFastestRefreshRate(w);
         vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
         // Open straight into the layout picked last time (no flash of the wrong orientation).
         applyLayout(getSharedPreferences("glide", MODE_PRIVATE).getString("layout", "horizontal"));
@@ -162,6 +167,35 @@ public class MainActivity extends Activity {
         if (hasFocus) immersive();
     }
 
+    /* ---------------------------------------------------------------- smoothness */
+    /** 90/120 Hz phones often run apps at 60 Hz unless asked. */
+    private void useFastestRefreshRate(Window w) {
+        try {
+            Display d = getWindowManager().getDefaultDisplay();
+            Display.Mode now = d.getMode(), best = now;
+            for (Display.Mode m : d.getSupportedModes()) {
+                if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight()
+                        && m.getRefreshRate() > best.getRefreshRate()) best = m;
+            }
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.preferredDisplayModeId = best.getModeId();
+            w.setAttributes(lp);
+        } catch (RuntimeException ignored) { }
+    }
+
+    /** While Glide is on screen, keep the Wi-Fi radio from napping between packets (it makes the pointer stutter). */
+    private void holdWifi(boolean on) {
+        try {
+            if (wifiLock == null) {
+                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                int mode = Build.VERSION.SDK_INT >= 29 ? 4 /* WIFI_MODE_FULL_LOW_LATENCY */ : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                wifiLock = wm.createWifiLock(mode, "glide");
+                wifiLock.setReferenceCounted(false);
+            }
+            if (on) wifiLock.acquire(); else wifiLock.release();
+        } catch (RuntimeException ignored) { }
+    }
+
     /* ---------------------------------------------------------------- lifecycle */
     @Override
     protected void onSaveInstanceState(Bundle out) {
@@ -173,12 +207,14 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        holdWifi(true);
         js("window.glideResume && window.glideResume()");
     }
 
     @Override
     protected void onPause() {
         web.onPause();
+        holdWifi(false);
         super.onPause();
     }
 
@@ -249,6 +285,15 @@ public class MainActivity extends Activity {
                 @Override
                 public void run() { applyLayout(layout); }
             });
+        }
+
+        /** USB-cable check: is a computer forwarding Glide to this phone's localhost (adb reverse)? */
+        @JavascriptInterface
+        public void usbProbe(final int port) {
+            new Thread(new Runnable() {
+                @Override
+                public void run() { runUsbProbe(port); }
+            }, "glide-usb").start();
         }
 
         @JavascriptInterface
@@ -322,13 +367,14 @@ public class MainActivity extends Activity {
                     d.put("port", o.optInt("port", DISCOVERY_PORT));
                     d.put("host", host);
                     out.put(d);
+                    js("window.glideDiscovered && window.glideDiscovered(" + out.toString() + ", false)");
                 } catch (Exception ignored) { }
             }
         } catch (Exception ignored) {
         } finally {
             if (sock != null) sock.close();
         }
-        js("window.glideDiscovered && window.glideDiscovered(" + out.toString() + ")");
+        js("window.glideDiscovered && window.glideDiscovered(" + out.toString() + ", true)");
     }
 
     private static Set<InetAddress> broadcastAddresses() {

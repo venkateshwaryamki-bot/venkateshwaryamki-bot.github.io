@@ -72,7 +72,7 @@ p { margin: 0 0 14px; max-width: 68ch; }
 .sub { color: var(--muted); margin-bottom: 18px; }
 a { color: var(--accent); text-underline-offset: 3px; }
 strong { font-weight: 600; }
-.path { font-weight: 600; white-space: nowrap; }
+.path { font-weight: 600; overflow-wrap: anywhere; }
 
 /* steps: a real sequence, so numbered */
 .steps { list-style: none; margin: 16px 0 0; padding: 0; counter-reset: s; display: grid; gap: 18px; }
@@ -248,7 +248,7 @@ footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line);
       <h3>Start Glide</h3>
       <div data-os="win">
         <ol class="steps">
-          <li><div><p>Open the <code>glide</code> folder and double-click <strong>start.bat</strong>. A black window opens. The first time, it may install Python and Glide's libraries, which takes a few minutes. If something goes wrong, the window stays open and says what to do.</p></div></li>
+          <li><div><p>Open the <code>glide</code> folder and double-click <strong>start.bat</strong>. A black window opens for a moment. The first time, it may install Python and Glide's libraries, which takes a few minutes. If something goes wrong, the window stays open and says what to do.</p></div></li>
           <li><div><p>If Windows SmartScreen says “Windows protected your PC”, click <em>More info</em> → <em>Run anyway</em>.</p></div></li>
           <li><div><p>When <strong>Windows Defender Firewall</strong> asks about Python, tick <strong>Private networks</strong> and click <em>Allow access</em>. Without this, your phone can't reach the laptop.</p></div></li>
         </ol>
@@ -271,7 +271,9 @@ bash start.sh</pre><button type="button">Copy</button></div></div></li>
         </ol>
       </div>
 
-      <div class="note ok"><p><b>It's working when</b> a terminal window shows a QR code and <em>Listening on port 8765</em>, and a <strong>Glide pairing page</strong> opens in your browser with the same QR code. Keep that window open while you use Glide. The first start takes a minute while it installs its libraries.</p></div>
+      <div class="note ok"><p><b>It's working when</b> the <strong>Glide page</strong> opens in your browser with a QR code. The first start takes a minute while it installs its libraries.</p></div>
+      <div class="note ok" data-os="win"><p><b>Glide then runs quietly in the background</b>, so you can close every window. To have it always ready, switch on <strong>Start Glide when I sign in</strong> on the Glide page. The desktop icon opens that page again, and <strong>Stop Glide</strong> on it turns Glide off.</p></div>
+      <div class="note ok" data-os="mac linux"><p>Keep the Terminal window open while you use Glide.</p></div>
     </section>
 
     <!-- 2 -->
@@ -359,6 +361,7 @@ bash start.sh</pre><button type="button">Copy</button></div></div></li>
           <tr><td>Three-finger swipe ← / →</td><td>Back / forward</td></tr>
           <tr><td>Three-finger swipe ↑ / ↓</td><td>Task view / show desktop</td></tr>
           <tr><td>Strip on the right edge</td><td>One-finger scrolling</td></tr>
+          <tr><td>Quick buttons at the top</td><td>Back, switch app, show desktop, copy, paste, volume and play/pause in one tap. Hide them in Settings if you like.</td></tr>
           <tr><td>Left / Right buttons</td><td>Real mouse buttons. Hold one and move with another finger to drag.</td></tr>
           <tr><td>Volume keys (app, optional)</td><td>Down = left click, Up = right click. Turn on in Settings.</td></tr>
         </tbody>
@@ -377,12 +380,13 @@ bash start.sh</pre><button type="button">Copy</button></div></div></li>
           <tr><td>Connected, but the pointer doesn't move (Mac)</td><td>Give Terminal Accessibility permission (Part 1), then restart Glide.</td></tr>
           <tr><td>Connected, but the pointer doesn't move (Linux)</td><td>You're on Wayland. Log in with an X11 / Xorg session.</td></tr>
           <tr><td>“python is not recognized” (Windows)</td><td>Reinstall Python with <strong>Add python.exe to PATH</strong> ticked, then run start.bat again.</td></tr>
-          <tr><td>“Port 8765 is busy”</td><td>Another Glide is still running: close it. Or start on another port with <code>start.bat --port 8766</code> (Mac/Linux: <code>./start.sh --port 8766</code>).</td></tr>
+          <tr><td>“Port 8765 is already in use” or “is busy”</td><td>An older Glide window is still open: close it, then start Glide again. Or start on another port with <code>start.bat --port 8766</code> (Mac/Linux: <code>./start.sh --port 8766</code>).</td></tr>
           <tr><td>QR code won't scan</td><td>Copy the link under the QR code on the laptop's pairing page and paste it into the app, or type it into the phone's browser. Brightening the laptop screen helps too.</td></tr>
           <tr><td>Laptop doesn't appear in the app's list</td><td>Tap the refresh button. Windows firewall can block discovery even when the QR code works, so pair by QR once. After that the app reconnects on its own.</td></tr>
           <tr><td>Cable plugged in, nothing happens</td><td>Use a <strong>data</strong> cable (charge-only cables are common). Make sure USB debugging is on and you tapped <em>Allow</em>. On Windows, install the phone maker's USB driver.</td></tr>
           <tr><td>“Couldn't download adb”</td><td>The laptop was offline or the download was blocked. Install it yourself, then start Glide again: <code>winget install Google.PlatformTools</code> (Windows) or <code>brew install android-platform-tools</code> (Mac).</td></tr>
           <tr><td>Android app won't install over an old version</td><td>The old copy was signed with a different key. Uninstall Glide from the phone, then install again.</td></tr>
+          <tr><td>Pointer feels slightly behind your finger</td><td>Settings → turn off <em>Steady pointer</em>. The 5 GHz Wi-Fi band or a USB cable also helps.</td></tr>
           <tr><td>Pointer feels too slow or fast</td><td>Settings → Pointer speed and Acceleration. Settings are saved on the phone.</td></tr>
         </tbody>
       </table></div>
@@ -393,13 +397,15 @@ bash start.sh</pre><button type="button">Copy</button></div></div></li>
       <p class="part">Part 6</p>
       <h2>Update or remove</h2>
       <h3>Update</h3>
-      <p>Download the latest ZIP and replace the old <code>glide</code> folder. Your pairing is kept, because the key lives in your home folder, not in <code>glide</code>. Install the new <code>Glide.apk</code> over the old one; paired computers carry over.</p>
+      <p data-os="win">Run the same PowerShell line you installed with. It stops the old Glide, updates it and starts it again.</p>
+      <p data-os="mac linux">Download the latest ZIP and replace the old <code>glide</code> folder.</p>
+      <p>Your pairing is kept, because the key lives in your home folder, not in <code>glide</code>. Install the new <code>Glide.apk</code> over the old one; paired computers carry over.</p>
       <h3>Unpair every phone</h3>
       <p>Start Glide once with a new pairing key, then scan the new QR code on the phones you want to keep:</p>
       <div class="cmd" data-os="win"><pre>start.bat --new-key</pre><button type="button">Copy</button></div>
       <div class="cmd" data-os="mac linux"><pre>./start.sh --new-key</pre><button type="button">Copy</button></div>
       <h3>Remove Glide</h3>
-      <p>Delete the <code>glide</code> folder and the hidden <code>.glide</code> folder in your home directory (it holds the pairing key). Uninstall the app from the phone like any other app.</p>
+      <p>On the Glide page, switch off <strong>Start Glide when I sign in</strong> and press <strong>Stop Glide</strong>. Then delete the <code>glide</code> folder (the PowerShell installer puts it in <code>%LOCALAPPDATA%\Glide</code>) and the hidden <code>.glide</code> folder in your home directory (it holds the pairing key). Uninstall the app from the phone like any other app.</p>
 
       <h3>All start-up options</h3>
       <div class="table"><table>

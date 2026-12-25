@@ -16,6 +16,7 @@
   const DEFAULTS = {
     speed: 1.6, accel: 0.9, scroll: 1.2,
     natural: true, inertia: true, tap: true, haptics: true, glow: true, lefty: false, volkeys: false, layout: "horizontal",
+    steady: true, quick: true,
   };
   const cfg = Object.assign({}, DEFAULTS, store.get("glide.cfg", {}));
   const saveCfg = () => store.set("glide.cfg", cfg);
@@ -59,11 +60,12 @@
   /* ------------------------------------------------------------------ connection */
   const statusEl = $("status"), statusText = $("statusText");
   let ws = null, online = false, retry = 0, hostName = "", hostOS = "";
-  let pingTimer = 0, pingSent = 0, rtt = 0, failures = 0, reTimer = 0;
+  let pingTimer = 0, pingSent = 0, rtt = 0, failures = 0, reTimer = 0, openTimer = 0, lastHeard = 0;
 
+  let statusHtml = "";
   function setStatus(state, text) {
     statusEl.dataset.state = state;
-    statusText.innerHTML = text;
+    if (text !== statusHtml) statusText.innerHTML = statusHtml = text;
     document.body.classList.toggle("online", state === "online");
   }
 
@@ -79,9 +81,13 @@
     try { sock = new WebSocket(`${t.url}?k=${encodeURIComponent(t.token)}`); }
     catch { scheduleReconnect(); return; }
     ws = sock;
+    // An address that no longer answers would otherwise hang for a minute or more.
+    clearTimeout(openTimer);
+    openTimer = setTimeout(() => { if (sock === ws && sock.readyState === 0) dropSocket(); }, 3000);
 
     sock.onopen = () => {
       if (sock !== ws) return;
+      clearTimeout(openTimer); lastHeard = performance.now();
       online = true; retry = 0; failures = 0;
       transport = t.usb ? "usb" : "wifi";
       setStatus("online", "Connected");
@@ -90,6 +96,7 @@
     };
     sock.onmessage = (e) => {
       if (sock !== ws) return;
+      lastHeard = performance.now();
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === "hello") {
         hostName = m.host || "Computer"; hostOS = m.os || "";
@@ -104,6 +111,7 @@
     };
     sock.onclose = () => {
       if (sock !== ws) return;
+      clearTimeout(openTimer);
       if (t.usb && NATIVE) { usbToken = null; transport = "wifi"; retry = 0; }   // cable pulled: fall back to Wi-Fi now
       const wasOnline = online;
       online = false; clearInterval(pingTimer);
@@ -111,6 +119,28 @@
       scheduleReconnect();
     };
     sock.onerror = () => { try { sock.close(); } catch {} };
+  }
+
+  // Give up on a dead socket right away. close() alone can wait a long time for a reply.
+  function dropSocket() {
+    const old = ws;
+    if (!old) return;
+    const closed = old.onclose;
+    old.onopen = old.onmessage = old.onerror = null;
+    if (closed) closed();
+    old.onclose = null;
+    if (ws === old) ws = null;
+    try { old.close(); } catch {}
+  }
+
+  // After the phone was asleep the link can look open but be dead: check, and reconnect if so.
+  function checkAlive() {
+    if (!target()) return;
+    if (!ws || ws.readyState > 1) { retry = 0; connect(); return; }
+    if (!online) return;
+    const sock = ws, asked = performance.now();
+    ping();
+    setTimeout(() => { if (sock === ws && online && lastHeard < asked) { retry = 0; dropSocket(); } }, 1200);
   }
 
   function reconnectNow() {
@@ -123,8 +153,9 @@
 
   function scheduleReconnect() {
     // The computer may have a new IP: look for it on the network.
-    if (NATIVE && failures >= 2 && failures % 2 === 0) discover();
-    const wait = Math.min(4000, 400 * 2 ** retry++);
+    if (NATIVE && failures >= 1) discover();
+    clearTimeout(reTimer);
+    const wait = Math.min(3000, 250 * 2 ** retry++);
     setStatus(failures >= 4 ? "offline" : "connecting", failures >= 4 ? "Can't reach computer" : "Reconnecting…");
     reTimer = setTimeout(connect, wait);
   }
@@ -136,13 +167,14 @@
     discovering = true; $("btnRescan").classList.add("spin");
     try { window.GlideNative.discover(); } catch { discovering = false; }
   }
-  window.glideDiscovered = (list) => {
-    discovering = false; $("btnRescan").classList.remove("spin");
+  // The app reports each computer as soon as it answers (final = false), then the full list.
+  window.glideDiscovered = (list, final = true) => {
+    if (final) { discovering = false; $("btnRescan").classList.remove("spin"); }
     found = Array.isArray(list) ? list.filter((d) => d && d.id && d.host) : [];
     let moved = false;
     for (const d of found) {
       const pc = pcs.find((p) => p.id === d.id);
-      if (pc && (pc.host !== d.host || pc.port !== d.port)) { pc.host = d.host; pc.port = d.port; moved = pc.token === curToken; }
+      if (pc && (pc.host !== d.host || pc.port !== d.port)) { pc.host = d.host; pc.port = d.port; if (pc.token === curToken) moved = true; }
       if (pc) pc.name = d.name || pc.name;
     }
     savePcs(); renderPcs();
@@ -303,7 +335,11 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
   }
 
-  function ping() { if (online) { pingSent = performance.now(); send(["p", 1]); } }
+  function ping() {
+    if (!online) return;
+    if (document.visibilityState === "visible" && lastHeard && performance.now() - lastHeard > 6500) { dropSocket(); return; }
+    pingSent = performance.now(); send(["p", 1]);
+  }
 
   function renderStatus() {
     if (!online) return;
@@ -314,22 +350,29 @@
 
   function escapeHtml(s) { return s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`); }
 
-  function send(msg) {
-    if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
-  }
+  // Motion is merged into at most one message every few milliseconds, and merged further if the
+  // link is backed up, so the pointer never trails behind the finger. The computer plays it back evenly.
+  const SEND_GAP = 4;
+  let pmx = 0, pmy = 0, psx = 0, psy = 0, sentAt = 0, flushTimer = 0;
 
-  // Motion is coalesced: if the socket is backed up, deltas merge instead of queueing.
-  let pmx = 0, pmy = 0, psx = 0, psy = 0, flushQueued = false;
+  function send(msg) {
+    if (msg[0] !== "p") flush(true);        // keep order: finish moving, then click
+    raw(msg);
+  }
+  function raw(msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
   function queueMove(dx, dy) { pmx += dx; pmy += dy; flush(); }
   function queueScroll(dx, dy) { psx += dx; psy += dy; flush(); }
-  function flush() {
+  function flush(now) {
     if (!ws || ws.readyState !== 1) { pmx = pmy = psx = psy = 0; return; }
-    if (ws.bufferedAmount > 2048) {
-      if (!flushQueued) { flushQueued = true; requestAnimationFrame(() => { flushQueued = false; flush(); }); }
-      return;
+    if (!now) {
+      const wait = ws.bufferedAmount > 2048 ? 8 : SEND_GAP - (performance.now() - sentAt);
+      if (wait > 0.5) {
+        if (!flushTimer) flushTimer = setTimeout(() => { flushTimer = 0; flush(); }, wait);
+        return;
+      }
     }
-    if (pmx || pmy) { send(["m", +pmx.toFixed(2), +pmy.toFixed(2)]); pmx = pmy = 0; }
-    if (psx || psy) { send(["s", +psx.toFixed(2), +psy.toFixed(2)]); psx = psy = 0; }
+    if (pmx || pmy) { raw(["m", +pmx.toFixed(2), +pmy.toFixed(2)]); pmx = pmy = 0; sentAt = performance.now(); }
+    if (psx || psy) { raw(["s", +psx.toFixed(2), +psy.toFixed(2)]); psx = psy = 0; sentAt = performance.now(); }
   }
 
   function buzz(ms) {
@@ -342,33 +385,71 @@
   }
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && target() && (!ws || ws.readyState > 1)) { retry = 0; connect(); }
+    if (document.visibilityState === "visible") { lastHeard = performance.now(); checkAlive(); }
   });
 
-  /* ------------------------------------------------------------------ pointer curve */
+  /* ------------------------------------------------------------------ pointer feel */
   // Speed-dependent gain: slow movements stay precise, fast flicks cross the screen.
-  function gain(px, dt) {
-    const v = px / Math.max(dt, 4);                        // px per ms
-    const boost = Math.min(Math.max(v - 0.12, 0) * 1.5, 3.2);
-    return cfg.speed * (1 + cfg.accel * boost);
+  // Both ends of the curve are rounded so the speed never changes abruptly.
+  function gain(v) {                                       // v: finger speed, px per ms
+    const x = v - 0.12;
+    const over = 0.5 * (x + Math.sqrt(x * x + 0.004));     // like max(x, 0) without the corner
+    return cfg.speed * (1 + cfg.accel * 3.2 * Math.tanh((over * 1.5) / 3.2));
+  }
+
+  // "One euro" filter: removes the tiny shake of a slow finger, gets out of the way when it moves fast.
+  class Steady {
+    constructor(x, y, t) { this.x = this.rx = x; this.y = this.ry = y; this.t = t; this.v = 0; }
+    /** Feed a raw position; returns the [dx, dy] to apply and keeps a smoothed speed in .v */
+    step(x, y, t) {
+      const dt = Math.min(Math.max(t - this.t, 1), 50); this.t = t;
+      const v = Math.hypot(x - this.rx, y - this.ry) / dt;
+      this.rx = x; this.ry = y;
+      this.v += (v - this.v) * (1 - Math.exp(-dt / 25));
+      let nx = x, ny = y;
+      if (cfg.steady) {
+        const cutoff = 5 + 70 * this.v;                    // Hz
+        const a = 1 - Math.exp((-2 * Math.PI * cutoff * dt) / 1000);
+        nx = this.x + (x - this.x) * a; ny = this.y + (y - this.y) * a;
+      }
+      const d = [nx - this.x, ny - this.y];
+      this.x = nx; this.y = ny;
+      return d;
+    }
   }
 
   /* ------------------------------------------------------------------ touch glow */
-  const pad = $("pad"), canvas = $("fx"), ctx = canvas.getContext("2d");
+  const pad = $("pad"), canvas = $("fx"), ctx = canvas.getContext("2d", { desynchronized: true });
   const hint = $("hint");
-  let dpr = 1, cw = 0, ch = 0;
+  let dpr = 1, cw = 0, ch = 0, padL = 0, padT = 0;
   const trails = new Map();    // pointerId -> [{x,y,t}]
   const ripples = [];          // {x,y,t,color}
   let fxRunning = false;
 
   function resize() {
     const r = pad.getBoundingClientRect();
-    dpr = Math.min(window.devicePixelRatio || 1, 3);
+    padL = r.left; padT = r.top;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);       // soft shapes: sharper would only cost frames
     cw = r.width; ch = r.height;
     canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
+  resize.place = () => { const r = pad.getBoundingClientRect(); padL = r.left; padT = r.top; };
   new ResizeObserver(resize).observe(pad);
+
+  // The glow under a finger is painted once and stamped, instead of building a gradient every frame.
+  const GLOW = 70;
+  function glowSprite(core, mid) {
+    const c = document.createElement("canvas"); c.width = c.height = GLOW * 4;
+    const x = c.getContext("2d"), R = GLOW * 2;
+    const gr = x.createRadialGradient(R, R, 0, R, R, R);
+    gr.addColorStop(0, core); gr.addColorStop(0.35, mid); gr.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = gr; x.fillRect(0, 0, R * 2, R * 2);
+    x.fillStyle = "rgba(255,255,255,0.9)"; x.beginPath(); x.arc(R, R, 7, 0, 7); x.fill();
+    return c;
+  }
+  const glowMove = glowSprite("rgba(184,166,255,0.5)", "rgba(120,150,255,0.14)");
+  const glowDrag = glowSprite("rgba(95,224,242,0.55)", "rgba(95,224,242,0.14)");
 
   function startFx() { if (!fxRunning && cfg.glow) { fxRunning = true; requestAnimationFrame(drawFx); } }
 
@@ -378,26 +459,20 @@
     let alive = false;
 
     for (const [id, pts] of trails) {
-      while (pts.length && now - pts[0].t > 260) pts.shift();
       const live = pointers.has(id);
+      while (pts.length > (live ? 1 : 0) && now - pts[0].t > 260) pts.shift();   // a resting finger keeps its glow
       if (!pts.length) { if (!live) trails.delete(id); continue; }
       alive = true;
       // fading trail
       for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1], b = pts[i], k = 1 - (now - b.t) / 260;
         ctx.strokeStyle = `rgba(150,170,255,${0.5 * k})`;
-        ctx.lineWidth = 2 + 10 * k; ctx.lineCap = "round";
+        ctx.lineWidth = 2 + 10 * k; ctx.lineCap = "butt";      // round caps overlap and look like beads
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       }
       if (live) {
         const p = pts[pts.length - 1];
-        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 70);
-        g.addColorStop(0, dragging ? "rgba(95,224,242,0.55)" : "rgba(184,166,255,0.5)");
-        g.addColorStop(0.35, dragging ? "rgba(95,224,242,0.14)" : "rgba(120,150,255,0.14)");
-        g.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, 70, 0, 7); ctx.fill();
-        ctx.fillStyle = "rgba(255,255,255,0.9)";
-        ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, 7); ctx.fill();
+        ctx.drawImage(dragging ? glowDrag : glowMove, p.x - GLOW, p.y - GLOW, GLOW * 2, GLOW * 2);
       }
     }
 
@@ -426,10 +501,17 @@
   let dragging = false, holdTimer = 0, inertiaRaf = 0;
 
   const TAP_MS = 240, TAP_SLOP = 9, HOLD_MS = 420;
+  const START_SLOP = 2;        // px a finger must travel before the pointer follows, so taps don't nudge it
+
+  // Android ignores the first ~15 px of every touch, then delivers them all at once: a dead zone
+  // followed by a jump. Claiming the touch up front turns that off.
+  for (const id of ["pad", "strip"]) $(id).addEventListener("touchstart", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+
+  // Where offered, take touches as soon as they arrive instead of waiting for the next drawn frame.
+  const MOVE_EVENT = "onpointerrawupdate" in window ? "pointerrawupdate" : "pointermove";
 
   function local(e) {
-    const r = pad.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    return { x: e.clientX - padL, y: e.clientY - padT };
   }
 
   function centroid() {
@@ -454,16 +536,18 @@
   pad.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     try { pad.setPointerCapture(e.pointerId); } catch {}
+    if (!pointers.size) resize.place();
     const p = local(e);
     pointers.set(e.pointerId, { x: p.x, y: p.y, t: e.timeStamp });
-    trails.set(e.pointerId, [{ x: p.x, y: p.y, t: performance.now() }]);
+    if (cfg.glow) trails.set(e.pointerId, [{ x: p.x, y: p.y, t: performance.now() }]);
     stopInertia();
     pad.classList.add("active");
     hint.classList.add("gone");
     startFx();
 
     if (pointers.size === 1) {
-      g = { t0: e.timeStamp, max: 1, moved: 0, mode: "move", zoomAcc: 0, swiped: false };
+      g = { t0: e.timeStamp, max: 1, moved: 0, mode: "move", zoomAcc: 0, swiped: false, x0: p.x, y0: p.y, steady: null };
+      ping();                                              // wakes a dozing Wi-Fi link before the first movement
       resetMulti();
       clearTimeout(holdTimer);
       if (!dragging) holdTimer = setTimeout(startDrag, HOLD_MS);
@@ -475,20 +559,32 @@
     }
   });
 
-  pad.addEventListener("pointermove", (e) => {
+  pad.addEventListener(MOVE_EVENT, (e) => {
     const prev = pointers.get(e.pointerId);
     if (!prev || !g) return;
     const p = local(e);
     const dx = p.x - prev.x, dy = p.y - prev.y, dt = e.timeStamp - prev.t;
+    if (!dx && !dy) return;
     prev.x = p.x; prev.y = p.y; prev.t = e.timeStamp;
-    const tr = trails.get(e.pointerId); if (tr) tr.push({ x: p.x, y: p.y, t: performance.now() });
+    const tr = cfg.glow && trails.get(e.pointerId);
+    if (tr) { const at = performance.now(); if (at - tr[tr.length - 1].t > 7) tr.push({ x: p.x, y: p.y, t: at }); else Object.assign(tr[tr.length - 1], p); }
     g.moved += Math.hypot(dx, dy);
     if (g.moved > TAP_SLOP) clearTimeout(holdTimer);
 
     if (g.mode === "move" || dragging) {
       if (pointers.size === 1 || dragging) {
-        const k = gain(Math.hypot(dx, dy), dt);
-        queueMove(dx * k, dy * k);
+        if (!g.steady) {
+          // Follow from the edge of the slop circle at once; anything bigger than 10 px is a late, bunched report.
+          const ox = p.x - g.x0, oy = p.y - g.y0, dist = Math.hypot(ox, oy);
+          if (dist < START_SLOP) return;
+          const go = Math.min(dist - START_SLOP, 10) / dist;
+          g.steady = new Steady(p.x - ox * go, p.y - oy * go, e.timeStamp - Math.min(Math.max(dt, 4), 17));
+          g.steady.v = (dist * go) / 17; g.finger = e.pointerId;
+        }
+        if (g.finger !== e.pointerId) return;
+        const [mx, my] = g.steady.step(p.x, p.y, e.timeStamp);
+        const k = gain(g.steady.v);
+        queueMove(mx * k, my * k);
       }
       return;
     }
@@ -507,10 +603,13 @@
       }
       if (g.kind === "scroll") {
         const dir = cfg.natural ? -1 : 1;
-        const sx = cdx * dir * cfg.scroll * 1.6, sy = cdy * dir * cfg.scroll * 1.6;
+        // Mostly-vertical scrolling stays perfectly vertical (and the same sideways) unless you clearly change direction.
+        g.ax = (g.ax || 0) * 0.9 + Math.abs(cdx); g.ay = (g.ay || 0) * 0.9 + Math.abs(cdy);
+        const onlyY = g.ay > g.ax * 1.7, onlyX = g.ax > g.ay * 1.7;
+        const sx = onlyY ? 0 : cdx * dir * cfg.scroll * 1.6, sy = onlyX ? 0 : cdy * dir * cfg.scroll * 1.6;
         queueScroll(sx, sy);
         g.samples.push({ sx, sy, t: e.timeStamp });
-        if (g.samples.length > 8) g.samples.shift();
+        while (g.samples.length > 2 && e.timeStamp - g.samples[0].t > 90) g.samples.shift();
       } else if (g.kind === "pinch") {
         g.zoomAcc += ds / 38;
         const n = g.zoomAcc | 0;
@@ -535,6 +634,10 @@
     if (pointers.size > 0) {
       // A finger lifted mid-gesture: re-anchor so the centroid doesn't jump.
       if (g.mode === "move" && !dragging) return;
+      if (dragging && g.finger === e.pointerId) {          // carry on dragging with the finger that's left
+        const [id, q] = [...pointers][0];
+        g.steady = new Steady(q.x, q.y, e.timeStamp); g.finger = id;
+      }
       resetMulti(true);
       return;
     }
@@ -566,6 +669,7 @@
     buzz(22);
     pad.classList.add("dragging");
     const p = [...pointers.values()][0];
+    g.x0 = p.x; g.y0 = p.y;
     ripple(p.x, p.y, "95,224,242");
   }
   function endDrag() {
@@ -593,7 +697,7 @@
       const dt = Math.min(t - last, 40); last = t;
       const decay = Math.pow(0.9955, dt);      // ~ iOS-like deceleration
       vx *= decay; vy *= decay;
-      if (Math.hypot(vx, vy) < 0.03) { inertiaRaf = 0; return; }
+      if (Math.hypot(vx, vy) < 0.012) { inertiaRaf = 0; return; }
       queueScroll(vx * dt, vy * dt);
       inertiaRaf = requestAnimationFrame(step);
     };
@@ -609,13 +713,14 @@
     try { strip.setPointerCapture(e.pointerId); } catch {}
     stripY = e.clientY; stripSamples = []; strip.classList.add("active"); buzz(4);
   });
-  strip.addEventListener("pointermove", (e) => {
+  strip.addEventListener(MOVE_EVENT, (e) => {
     if (stripY === null) return;
     const dy = e.clientY - stripY; stripY = e.clientY;
     const dir = cfg.natural ? -1 : 1;
     const sy = dy * dir * cfg.scroll * 2.2;
     queueScroll(0, sy);
-    stripSamples.push({ sx: 0, sy, t: e.timeStamp }); if (stripSamples.length > 8) stripSamples.shift();
+    stripSamples.push({ sx: 0, sy, t: e.timeStamp });
+    while (stripSamples.length > 2 && e.timeStamp - stripSamples[0].t > 90) stripSamples.shift();
     stripOffset = (stripOffset + dy) % 40;
     track.style.transform = `translateY(${stripOffset}px)`;
   });
@@ -662,7 +767,7 @@
   }
   function closeSheets() {
     for (const s of document.querySelectorAll(".sheet")) { s.classList.remove("open"); s.setAttribute("aria-hidden", "true"); }
-    for (const b of document.querySelectorAll(".icon-btn")) b.classList.remove("on");
+    for (const b of document.querySelectorAll(".actions .icon-btn")) b.classList.remove("on");
     scrim.classList.remove("show"); openSheet = null;
     typer.blur();
   }
@@ -728,7 +833,7 @@
                    ["sAccel", "oAccel", "accel", (v) => (v ? `${Math.round(v * 50)}%` : "Off")],
                    ["sScroll", "oScroll", "scroll", (v) => `${v.toFixed(1)}×`]];
   const toggles = [["tNatural", "natural"], ["tInertia", "inertia"], ["tTap", "tap"],
-                   ["tHaptics", "haptics"], ["tGlow", "glow"], ["tLefty", "lefty"], ["tVolume", "volkeys"]];
+                   ["tSteady", "steady"], ["tQuick", "quick"], ["tHaptics", "haptics"], ["tGlow", "glow"], ["tLefty", "lefty"], ["tVolume", "volkeys"]];
 
   function paintSlider(el) {
     const pct = ((el.value - el.min) / (el.max - el.min)) * 100;
@@ -740,6 +845,7 @@
     }
     for (const [tid, key] of toggles) $(tid).checked = !!cfg[key];
     document.body.classList.toggle("lefty", cfg.lefty);
+    document.body.classList.toggle("no-quick", !cfg.quick);
     applyOrientation();
   }
   for (const [sid, oid, key, fmt] of sliders) {
@@ -751,6 +857,7 @@
     $(tid).addEventListener("change", (e) => {
       cfg[key] = e.target.checked; saveCfg();
       if (key === "lefty") document.body.classList.toggle("lefty", cfg.lefty);
+      if (key === "quick") document.body.classList.toggle("no-quick", !cfg.quick);
       if (key === "volkeys" && NATIVE) window.GlideNative.setVolumeKeys(cfg.volkeys);
       buzz(5);
     });
@@ -846,7 +953,7 @@
     if (!pairing.hidden && currentPc() && online) { hidePairing(); return true; }
     return false;
   };
-  window.glideResume = () => { usbCheck(); if (target() && (!ws || ws.readyState > 1)) { retry = 0; connect(); } };
+  window.glideResume = () => { usbCheck(); lastHeard = performance.now(); checkAlive(); };
 
   loadUI();
   if (NATIVE) { try { window.GlideNative.setVolumeKeys(!!cfg.volkeys); } catch {} }
