@@ -166,7 +166,7 @@ footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line);
   </nav>
 
   <main>
-    <p class="eyebrow"><a href="./" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:10px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v15.2l4-4 2.9 6.2 2.6-1.2-2.8-6h5.6z" fill="currentColor"/></svg>Glide 1.4</a></p>
+    <p class="eyebrow"><a href="./" style="color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:10px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v15.2l4-4 2.9 6.2 2.6-1.2-2.8-6h5.6z" fill="currentColor"/></svg>Glide 1.5</a></p>
     <h1>Glide Installation Guide</h1>
     <p class="lede">Everything you need to turn your phone into a trackpad, keyboard and remote for your laptop, from a fresh computer to a working wired connection.</p>
 
@@ -326,7 +326,6 @@ bash start.sh</pre><button type="button">Copy</button></div></div></li>
         <li><div><p>Plug the phone into the laptop. On the phone, tap <strong>Allow</strong> on “Allow USB debugging?” and tick <em>Always allow from this computer</em>.</p></div></li>
         <li><div><p>Open the Glide app. It pairs over the cable by itself (no QR code needed) and the status pill shows a <strong>USB</strong> badge. The laptop terminal says <em>USB cable … linked</em>.</p></div></li>
       </ol>
-      <div class="note warn"><p><b>Android app 1.4:</b> a bug stops this version from noticing the cable. Until app 1.5 is out, open <code>http://localhost:8765</code> in the phone's browser instead of the app, or use USB tethering below.</p></div>
       <div class="note"><p>Unplug the cable and the app moves to Wi-Fi by itself. Plug it back in and it switches back to the cable.</p></div>
       <div class="note warn" data-os="win"><p><b>Windows:</b> if the phone never shows the “Allow USB debugging” prompt, it probably needs its maker's USB driver. Samsung phones need the <em>Samsung Android USB Driver</em>, and Pixels need the <em>Google USB Driver</em>. Install it, unplug the phone, and plug it in again.</p></div>
       <div class="note" data-os="mac linux"><p>Glide finds an existing <code>adb</code> automatically (Android Studio, Homebrew's <code>android-platform-tools</code>, or one on your PATH) and only downloads its own copy if none is found.</p></div>
@@ -362,7 +361,7 @@ bash start.sh</pre><button type="button">Copy</button></div></div></li>
           <tr><td>Three-finger swipe ← / →</td><td>Back / forward</td></tr>
           <tr><td>Three-finger swipe ↑ / ↓</td><td>Task view / show desktop</td></tr>
           <tr><td>Strip on the right edge</td><td>One-finger scrolling</td></tr>
-          <tr><td>Quick buttons at the top</td><td>Back, switch app, show desktop, copy, paste, volume and play/pause in one tap. Hide them in Settings if you like. (In the phone's browser now, and in Android app 1.5.)</td></tr>
+          <tr><td>Quick buttons at the top</td><td>Back, switch app, show desktop, copy, paste, volume and play/pause in one tap. Hide them in Settings if you like.</td></tr>
           <tr><td>Left / Right buttons</td><td>Real mouse buttons. Hold one and move with another finger to drag.</td></tr>
           <tr><td>Volume keys (app, optional)</td><td>Down = left click, Up = right click. Turn on in Settings.</td></tr>
         </tbody>
@@ -386,8 +385,8 @@ bash start.sh</pre><button type="button">Copy</button></div></div></li>
           <tr><td>Laptop doesn't appear in the app's list</td><td>Tap the refresh button. Windows firewall can block discovery even when the QR code works, so pair by QR once. After that the app reconnects on its own.</td></tr>
           <tr><td>Cable plugged in, nothing happens</td><td>Use a <strong>data</strong> cable (charge-only cables are common). Make sure USB debugging is on and you tapped <em>Allow</em>. On Windows, install the phone maker's USB driver.</td></tr>
           <tr><td>“Couldn't download adb”</td><td>The laptop was offline or the download was blocked. Install it yourself, then start Glide again: <code>winget install Google.PlatformTools</code> (Windows) or <code>brew install android-platform-tools</code> (Mac).</td></tr>
-          <tr><td>Android app won't install over an old version</td><td>The old copy was signed with a different key. Uninstall Glide from the phone, then install again.</td></tr>
-          <tr><td>Pointer feels slightly behind your finger</td><td>Settings → turn off <em>Steady pointer</em> (browser version, or Android app 1.5). The 5 GHz Wi-Fi band or a USB cable also helps.</td></tr>
+          <tr><td>Android app won't install over an old version</td><td>Apps older than 1.5 were signed with a different key. Uninstall Glide from the phone, install the new one, then scan the QR code again. This is needed only once.</td></tr>
+          <tr><td>Pointer feels slightly behind your finger</td><td>Settings → turn off <em>Steady pointer</em>. The 5 GHz Wi-Fi band or a USB cable also helps.</td></tr>
           <tr><td>Pointer feels too slow or fast</td><td>Settings → Pointer speed and Acceleration. Settings are saved on the phone.</td></tr>
         </tbody>
       </table></div>
@@ -400,7 +399,8 @@ bash start.sh</pre><button type="button">Copy</button></div></div></li>
       <h3>Update</h3>
       <p data-os="win">Run the same PowerShell line you installed with. It stops the old Glide, updates it and starts it again.</p>
       <p data-os="mac linux">Download the latest ZIP and replace the old <code>glide</code> folder.</p>
-      <p>Your pairing is kept, because the key lives in your home folder, not in <code>glide</code>. Install the new <code>Glide.apk</code> over the old one; paired computers carry over.</p>
+      <p>Your pairing is kept, because the key lives in your home folder, not in <code>glide</code>. On the phone, install the new <code>Glide.apk</code> over the old one; paired computers carry over.</p>
+      <p><strong>Coming from app 1.4 or older?</strong> Uninstall it first, just this once, then install the new one and scan the QR code again.</p>
       <h3>Unpair every phone</h3>
       <p>Start Glide once with a new pairing key, then scan the new QR code on the phones you want to keep:</p>
       <div class="cmd" data-os="win"><pre>start.bat --new-key</pre><button type="button">Copy</button></div>
@@ -424,7 +424,7 @@ bash start.sh</pre><button type="button">Copy</button></div></div></li>
       <div class="note"><p><b>Privacy:</b> Glide talks only to devices on your network or cable. Nothing goes to the internet. Only phones with your pairing key can connect, so only scan the QR code on your own devices, and use Glide on networks you trust.</p></div>
     </section>
 
-    <footer><a href="./">Download page</a> · Glide 1.4 · Laptop server: Python 3.9+ · Android app: Android 7+ · Browser: any modern phone browser</footer>
+    <footer><a href="./">Download page</a> · Glide 1.5 · Laptop server: Python 3.9+ · Android app: Android 7+ · Browser: any modern phone browser</footer>
   </main>
 </div>
 
