@@ -326,6 +326,7 @@ bash start.sh</pre><button type="button">Copy</button></div></div></li>
         <li><div><p>Plug the phone into the laptop. On the phone, tap <strong>Allow</strong> on “Allow USB debugging?” and tick <em>Always allow from this computer</em>.</p></div></li>
         <li><div><p>Open the Glide app. It pairs over the cable by itself (no QR code needed) and the status pill shows a <strong>USB</strong> badge. The laptop terminal says <em>USB cable … linked</em>.</p></div></li>
       </ol>
+      <div class="note warn"><p><b>Android app 1.4:</b> a bug stops this version from noticing the cable. Until app 1.5 is out, open <code>http://localhost:8765</code> in the phone's browser instead of the app, or use USB tethering below.</p></div>
       <div class="note"><p>Unplug the cable and the app moves to Wi-Fi by itself. Plug it back in and it switches back to the cable.</p></div>
       <div class="note warn" data-os="win"><p><b>Windows:</b> if the phone never shows the “Allow USB debugging” prompt, it probably needs its maker's USB driver. Samsung phones need the <em>Samsung Android USB Driver</em>, and Pixels need the <em>Google USB Driver</em>. Install it, unplug the phone, and plug it in again.</p></div>
       <div class="note" data-os="mac linux"><p>Glide finds an existing <code>adb</code> automatically (Android Studio, Homebrew's <code>android-platform-tools</code>, or one on your PATH) and only downloads its own copy if none is found.</p></div>
@@ -361,7 +362,7 @@ bash start.sh</pre><button type="button">Copy</button></div></div></li>
           <tr><td>Three-finger swipe ← / →</td><td>Back / forward</td></tr>
           <tr><td>Three-finger swipe ↑ / ↓</td><td>Task view / show desktop</td></tr>
           <tr><td>Strip on the right edge</td><td>One-finger scrolling</td></tr>
-          <tr><td>Quick buttons at the top</td><td>Back, switch app, show desktop, copy, paste, volume and play/pause in one tap. Hide them in Settings if you like.</td></tr>
+          <tr><td>Quick buttons at the top</td><td>Back, switch app, show desktop, copy, paste, volume and play/pause in one tap. Hide them in Settings if you like. (In the phone's browser now, and in Android app 1.5.)</td></tr>
           <tr><td>Left / Right buttons</td><td>Real mouse buttons. Hold one and move with another finger to drag.</td></tr>
           <tr><td>Volume keys (app, optional)</td><td>Down = left click, Up = right click. Turn on in Settings.</td></tr>
         </tbody>
@@ -386,7 +387,7 @@ bash start.sh</pre><button type="button">Copy</button></div></div></li>
           <tr><td>Cable plugged in, nothing happens</td><td>Use a <strong>data</strong> cable (charge-only cables are common). Make sure USB debugging is on and you tapped <em>Allow</em>. On Windows, install the phone maker's USB driver.</td></tr>
           <tr><td>“Couldn't download adb”</td><td>The laptop was offline or the download was blocked. Install it yourself, then start Glide again: <code>winget install Google.PlatformTools</code> (Windows) or <code>brew install android-platform-tools</code> (Mac).</td></tr>
           <tr><td>Android app won't install over an old version</td><td>The old copy was signed with a different key. Uninstall Glide from the phone, then install again.</td></tr>
-          <tr><td>Pointer feels slightly behind your finger</td><td>Settings → turn off <em>Steady pointer</em>. The 5 GHz Wi-Fi band or a USB cable also helps.</td></tr>
+          <tr><td>Pointer feels slightly behind your finger</td><td>Settings → turn off <em>Steady pointer</em> (browser version, or Android app 1.5). The 5 GHz Wi-Fi band or a USB cable also helps.</td></tr>
           <tr><td>Pointer feels too slow or fast</td><td>Settings → Pointer speed and Acceleration. Settings are saved on the phone.</td></tr>
         </tbody>
       </table></div>
